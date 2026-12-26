@@ -575,6 +575,8 @@ export function mountContactEngine(sectionEl) {
       mirrorInput.disabled = true;
       mirrorSubmit.disabled = true;
       mirrorSubmit.textContent = '…';
+      if (glassEngine.state.mood !== 'normal') glassEngine.state.mood = 'normal';
+      glassEngine.state.divining = true;
       try {
         const res = await fetch(MIRROR_API_ENDPOINT, {
           method: 'POST',
@@ -584,6 +586,7 @@ export function mountContactEngine(sectionEl) {
         if (res.ok) {
           const data = await res.json();
           sessionApiCache.set(cacheKey, data);
+          glassEngine.state.divining = false;
           mirrorInput.disabled = false;
           mirrorSubmit.disabled = false;
           mirrorSubmit.textContent = 'Ask';
@@ -591,6 +594,7 @@ export function mountContactEngine(sectionEl) {
           return;
         }
       } catch { /* seamless fallback to frozen local RAG */ } finally {
+        glassEngine.state.divining = false;
         mirrorInput.disabled = false;
         mirrorSubmit.disabled = false;
         mirrorSubmit.textContent = 'Ask';
@@ -683,6 +687,8 @@ export function mountContactEngine(sectionEl) {
     glassEngine.state.mirrorYaw = turn.angle + tiltY;
     glassEngine.state.mirrorPitch = tiltX;
     const hiRate = (
+      glassEngine.state.divining ||
+      glassEngine.state.diviningFade > 0.02 ||
       glassEngine.state.adamEyeOpen > 0.02 ||
       glassEngine.state.nauseaLevel > 0.02 ||
       glassEngine.state.mood === 'terrified' ||
@@ -751,10 +757,11 @@ export function mountContactEngine(sectionEl) {
       monocle3D.scale.setScalar(lerp(0.86, 0.94, mt));
     }
 
-    // Exact 3D World Matrix -> CSS matrix3d() projection (Cleanly hidden while nauseous face is showing!)
+    // Exact 3D World Matrix -> CSS matrix3d() projection (Cleanly hidden while nauseous face or waiting visual is showing!)
     scene.updateMatrixWorld();
     const faceHide = 1 - smoothstep(0.05, 0.45, glassEngine.state.nauseaLevel);
-    const textOpacity = smoothstep(0.50, 0.88, frontFaceCos) * faceHide;
+    const diviningHide = 1 - smoothstep(0.04, 0.44, glassEngine.state.diviningFade);
+    const textOpacity = smoothstep(0.50, 0.88, frontFaceCos) * faceHide * diviningHide;
     const opacityStr = textOpacity.toFixed(3);
     if (opacityStr !== lastOverlayOpacity) {
       lastOverlayOpacity = opacityStr;

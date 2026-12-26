@@ -97,10 +97,10 @@ export function buildCardStation(renderer, disposables) {
 
     const makeFaceMat = (maps) =>
       new THREE.MeshPhysicalMaterial({
-        map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(1.20, 1.20),
+        map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(1.38, 1.38),
         roughnessMap: maps.roughnessMap, roughness: 1.0, metalnessMap: maps.metalnessMap, metalness: 1.0,
-        emissive: new THREE.Color(0xfff0cf), emissiveMap: maps.emissiveMap, emissiveIntensity: 0.45,
-        clearcoat: 0.12, clearcoatRoughness: 0.46, fog: false,
+        emissive: new THREE.Color(0xfff0cf), emissiveMap: maps.emissiveMap, emissiveIntensity: 0.16,
+        clearcoat: 0.16, clearcoatRoughness: 0.38, fog: false,
       });
 
     const zOff = cardDepth / 2 + bevelT + 0.002;

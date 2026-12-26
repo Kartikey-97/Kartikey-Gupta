@@ -55,8 +55,8 @@ export function mountUnifiedWorld({
   renderer.shadowMap.enabled = false;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#12151c');
-  scene.fog = new THREE.FogExp2('#12151c', 0.028);
+  scene.background = new THREE.Color('#0a0c12');
+  scene.fog = new THREE.FogExp2('#0a0c12', 0.028);
 
   // Far clip 260m comfortably encompasses our 170m GLSL nocturnal Backlund sky dome!
   const camera = new THREE.PerspectiveCamera(36, 1, 0.2, 260);
@@ -97,14 +97,14 @@ export function mountUnifiedWorld({
 
   scene.add(cardSt.root, deskSt.root, quarrySt.root, archiveSt.root, parlorSt.root);
 
-  // Real interactive spring-physics parting gray fog over Station 0 — lush along the sides, crystal clear over the Tarot Card!
+  // Real interactive spring-physics parting gray fog over Station 0 — thick billowing sides, razor-clear Tarot Card!
   const fogEngine = fogCanvas ? createSpringPuffFog(fogCanvas, reduceMotion) : null;
-  const fogTuning = { outerFog: 1.18, cardFog: 0.06, nameFog: 0.02 };
+  const fogTuning = { outerFog: 1.84, cardFog: 0.02, nameFog: 0.01 };
   const fogLantern = { x: 0.5, y: 0.5, vx: 0, vy: 0, active: false };
   if (fogEngine) {
     fogEngine.setZones(
-      { cx: 0.5, cy: 0.50, hw: 0.24, hh: 0.46 },
-      { cx: 0.5, cy: 0.50, hw: 0.24, hh: 0.16 }
+      { cx: 0.5, cy: 0.50, hw: 0.22, hh: 0.45 },
+      { cx: 0.5, cy: 0.50, hw: 0.22, hh: 0.16 }
     );
   }
 
@@ -404,17 +404,21 @@ export function mountUnifiedWorld({
     const nowMs = Date.now();
     if (MIRROR_API_ENDPOINT && nowMs - lastApiCallAt >= 1200) {
       lastApiCallAt = nowMs;
+      if (parlorSt.glassEngine.state.mood !== 'normal') parlorSt.glassEngine.state.mood = 'normal';
+      parlorSt.glassEngine.state.divining = true;
       if (callbacks.onMirrorPending) callbacks.onMirrorPending(true);
       try {
         const res = await fetch(MIRROR_API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: cleaned }) });
         if (res.ok) {
           const data = await res.json();
           sessionApiCache.set(cacheKey, data);
+          parlorSt.glassEngine.state.divining = false;
           if (callbacks.onMirrorPending) callbacks.onMirrorPending(false);
           applyMirrorResponse(data);
           return;
         }
       } catch { /* fallback below */ } finally {
+        parlorSt.glassEngine.state.divining = false;
         if (callbacks.onMirrorPending) callbacks.onMirrorPending(false);
       }
     }
@@ -567,10 +571,10 @@ export function mountUnifiedWorld({
     ambientLight.color.copy(sample.ambientColor);
     ambientLight.intensity = sample.ambientInt * lerp(0.06, 1.0, handoffLightMult);
 
-    // Match Classic / Hero studio contrast (env 2.0 + raking point key, NO washing directional light on Card!)
+    // Deep obsidian-and-gold chiaroscuro studio contrast on the Hero Card (low IBL fill + raking point key!)
     const cardW = sample.stationWeights.card;
-    scene.environmentIntensity = lerp(1.48, 2.0, cardW) * lerp(0.04, 1.0, handoffLightMult);
-    sunRake.intensity = lerp(1.25, 0.08, cardW) * handoffLightMult;
+    scene.environmentIntensity = lerp(1.48, 0.96, cardW) * lerp(0.04, 1.0, handoffLightMult);
+    sunRake.intensity = lerp(1.25, 0.04, cardW) * handoffLightMult;
 
     // Drive our strict 4-light GPU rig seamlessly across all 5 estate rooms & facing directions!
     sunRake.position.set(
@@ -770,7 +774,8 @@ export function mountUnifiedWorld({
       }
 
       const mirrorMood = parlorSt.glassEngine.state.mood;
-      const mirrorInterval = (mirrorMood === 'nauseous' || mirrorMood === 'adam_1' || mirrorMood === 'adam_2') ? 32 : 55;
+      const mirrorDivining = parlorSt.glassEngine.state.divining || parlorSt.glassEngine.state.diviningFade > 0.02;
+      const mirrorInterval = (mirrorDivining || mirrorMood === 'nauseous' || mirrorMood === 'adam_1' || mirrorMood === 'adam_2') ? 30 : 55;
       if (now - lastMirrorTick > mirrorInterval) {
         const mDt = Math.min(0.1, (now - lastMirrorTick) * 0.001);
         lastMirrorTick = now;

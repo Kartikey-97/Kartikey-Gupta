@@ -112,7 +112,464 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     replyShift: 'none',  // none | adam | amon
     replyShiftLerp: 0,
     replyErasing: false,
+    divining: false,
+    diviningFade: 0,
+    diviningVisualIdx: 0,
+    diviningPrevIdx: -1,
+    diviningSwapT: 1,
+    diviningNextSwapAt: 0,
+    diviningSeed: 0,
   };
+
+  let wasDivining = false;
+
+  const constellationRng = createRNG(7723);
+  const constellationNodes = Array.from({ length: 13 }, (_, i) => {
+    const a = (i / 13) * Math.PI * 2 + constellationRng() * 0.4;
+    const rad = 38 + constellationRng() * 145;
+    return {
+      bx: Math.cos(a) * rad,
+      by: Math.sin(a) * rad,
+      px: constellationRng() * Math.PI * 2,
+      py: constellationRng() * Math.PI * 2,
+      sx: 0.65 + constellationRng() * 0.7,
+      sy: 0.55 + constellationRng() * 0.7,
+      amp: 14 + constellationRng() * 18,
+      r: 2.0 + constellationRng() * 2.8,
+      bright: i % 3 === 0,
+    };
+  });
+
+  function pickNextDiviningVisual(excludeIdx) {
+    const count = 8;
+    let next = Math.floor(Math.random() * (count - 1));
+    if (next >= excludeIdx) next += 1;
+    return next;
+  }
+
+  /**
+   * 8 Distinct Victorian / LOTM Procedural Silver-and-Gold Waiting Visuals
+   * Rendered directly inside the smoked mercury mirror glass while awaiting /api/arrodes
+   * (zero text, zero shadowBlur, silky 30+ fps even on MacBook Air / Safari!)
+   */
+  function drawDiviningVisual(idx, t, alpha) {
+    if (alpha <= 0.01) return;
+    const cx = W * 0.5;
+    const cy = H * 0.485;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Subtle atmospheric depth behind every visual so it emerges organically from the glass
+    const backHalo = ctx.createRadialGradient(cx, cy, 8, cx, cy, 225);
+    backHalo.addColorStop(0.0, 'rgba(214, 224, 240, 0.11)');
+    backHalo.addColorStop(0.45, 'rgba(198, 172, 118, 0.055)');
+    backHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = backHalo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 225, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (idx === 0) {
+      // 0: Liquid Mercury Ripples — undulating concentric quicksilver waves
+      ctx.translate(cx, cy);
+      for (let w = 0; w < 5; w++) {
+        const p = (t * 0.48 + w / 5) % 1;
+        const rad = 22 + p * 186;
+        const waveA = Math.sin(p * Math.PI) * 0.78;
+        ctx.beginPath();
+        const steps = 60;
+        for (let s = 0; s <= steps; s++) {
+          const ang = (s / steps) * Math.PI * 2;
+          const wobble = Math.sin(ang * 5 + t * 2.8 + w * 1.4) * (4.5 * p) + Math.cos(ang * 3 - t * 2.1) * (3.2 * p);
+          const rx = Math.cos(ang) * (rad + wobble);
+          const ry = Math.sin(ang) * (rad + wobble);
+          if (s === 0) ctx.moveTo(rx, ry);
+          else ctx.lineTo(rx, ry);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = `rgba(176, 196, 224, ${(waveA * 0.24).toFixed(3)})`;
+        ctx.lineWidth = 8.5;
+        ctx.stroke();
+        ctx.strokeStyle = w % 2 === 0
+          ? `rgba(232, 240, 250, ${(waveA * 0.85).toFixed(3)})`
+          : `rgba(236, 206, 142, ${(waveA * 0.75).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
+      // Gleaming central quicksilver drop
+      const dropR = 12 + Math.sin(t * 4.2) * 3.5;
+      const dropG = ctx.createRadialGradient(-3, -3, 1, 0, 0, dropR);
+      dropG.addColorStop(0, '#ffffff');
+      dropG.addColorStop(0.5, '#cdd9ea');
+      dropG.addColorStop(1, 'rgba(130, 150, 180, 0)');
+      ctx.fillStyle = dropG;
+      ctx.beginPath();
+      ctx.arc(0, 0, dropR, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (idx === 1) {
+      // 1: Seer's Celestial Astrolabe — counter-rotating antique brass & silver graduated rings
+      ctx.translate(cx, cy);
+      // Outer graduated ring
+      ctx.save();
+      ctx.rotate(t * 0.34);
+      ctx.strokeStyle = 'rgba(222, 192, 130, 0.58)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, 178, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const major = i % 3 === 0;
+        const r0 = major ? 164 : 170;
+        ctx.strokeStyle = major ? 'rgba(244, 218, 156, 0.78)' : 'rgba(202, 214, 230, 0.36)';
+        ctx.lineWidth = major ? 2.1 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        ctx.lineTo(Math.cos(a) * 178, Math.sin(a) * 178);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Middle counter-rotating silver ecliptic ring + orbiting moon bead
+      ctx.save();
+      ctx.rotate(-t * 0.62);
+      ctx.strokeStyle = 'rgba(218, 228, 242, 0.66)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 134, 118, 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(228, 198, 138, 0.34)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 96, 0, Math.PI * 2);
+      ctx.stroke();
+      // Orbiting silver moon bead
+      const mAng = t * 1.4;
+      const mx = Math.cos(mAng) * 134;
+      const my = Math.sin(mAng) * 118;
+      ctx.fillStyle = '#f8efd6';
+      ctx.beginPath();
+      ctx.arc(mx, my, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Inner 8-point compass star
+      ctx.save();
+      ctx.rotate(t * 0.85);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const len = i % 2 === 0 ? 74 : 44;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(244, 218, 158, 0.85)' : 'rgba(208, 222, 240, 0.56)';
+        ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fff3d6';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (idx === 2) {
+      // 2: Astral Constellation Web — drifting star nodes connecting with luminous silver filaments
+      ctx.translate(cx, cy);
+      const pts = constellationNodes.map((n) => ({
+        x: n.bx + Math.cos(t * n.sx + n.px) * n.amp,
+        y: n.by + Math.sin(t * n.sy + n.py) * n.amp,
+        r: n.r,
+        bright: n.bright,
+      }));
+      // Connect nearby stars
+      const maxDist = 148;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dx = pts[i].x - pts[j].x;
+          const dy = pts[i].y - pts[j].y;
+          const d = Math.hypot(dx, dy);
+          if (d < maxDist) {
+            const fa = (1 - d / maxDist) * 0.62;
+            ctx.strokeStyle = (i + j) % 3 === 0
+              ? `rgba(238, 208, 146, ${fa.toFixed(3)})`
+              : `rgba(212, 226, 246, ${fa.toFixed(3)})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(pts[i].x, pts[i].y);
+            ctx.lineTo(pts[j].x, pts[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      // Draw stars + 4-point glints
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const pulse = 0.72 + 0.28 * Math.sin(t * 3.4 + i * 1.1);
+        const sg = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, p.r * 4.5);
+        sg.addColorStop(0, p.bright ? 'rgba(255, 238, 192, 0.92)' : 'rgba(226, 238, 255, 0.85)');
+        sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        if (p.bright) {
+          const sp = 11 * pulse;
+          ctx.strokeStyle = 'rgba(255, 244, 212, 0.82)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(p.x - sp, p.y); ctx.lineTo(p.x + sp, p.y);
+          ctx.moveTo(p.x, p.y - sp); ctx.lineTo(p.x, p.y + sp);
+          ctx.stroke();
+        }
+      }
+    } else if (idx === 3) {
+      // 3: Lunar Eclipse Halo — velvet obsidian moon with rotating molten-gold & silver corona
+      ctx.translate(cx, cy);
+      const moonR = 78;
+      // Rotating subtle corona filaments
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2 + t * 0.28;
+        const flare = 32 + Math.sin(i * 3.1 + t * 2.6) * 24 + Math.cos(i * 5.0 - t * 1.9) * 14;
+        const g = ctx.createLinearGradient(
+          Math.cos(a) * moonR, Math.sin(a) * moonR,
+          Math.cos(a) * (moonR + flare), Math.sin(a) * (moonR + flare)
+        );
+        g.addColorStop(0, i % 2 === 0 ? 'rgba(248, 218, 146, 0.52)' : 'rgba(212, 226, 246, 0.44)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (moonR - 2), Math.sin(a) * (moonR - 2));
+        ctx.lineTo(Math.cos(a) * (moonR + flare), Math.sin(a) * (moonR + flare));
+        ctx.stroke();
+      }
+      // Soft corona ring
+      const corG = ctx.createRadialGradient(0, 0, moonR * 0.92, 0, 0, moonR + 68);
+      corG.addColorStop(0.0, 'rgba(255, 232, 174, 0.88)');
+      corG.addColorStop(0.22, 'rgba(232, 192, 114, 0.40)');
+      corG.addColorStop(0.60, 'rgba(182, 200, 224, 0.12)');
+      corG.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = corG;
+      ctx.beginPath();
+      ctx.arc(0, 0, moonR + 68, 0, Math.PI * 2);
+      ctx.fill();
+      // Deep obsidian eclipse body
+      ctx.fillStyle = '#070709';
+      ctx.beginPath();
+      ctx.arc(0, 0, moonR, 0, Math.PI * 2);
+      ctx.fill();
+      // Orbiting diamond-ring glint along the rim
+      const dAng = t * 1.25 - 0.8;
+      const dx = Math.cos(dAng) * (moonR + 1);
+      const dy = Math.sin(dAng) * (moonR + 1);
+      const diaG = ctx.createRadialGradient(dx, dy, 1, dx, dy, 34);
+      diaG.addColorStop(0, '#fffdf4');
+      diaG.addColorStop(0.3, 'rgba(255, 228, 158, 0.72)');
+      diaG.addColorStop(1, 'rgba(255, 228, 158, 0)');
+      ctx.fillStyle = diaG;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 34, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (idx === 4) {
+      // 4: Spirit Pendulum Divination — antique silver/gold crystal pendulum sweeping across mist arc
+      const pivX = cx;
+      const pivY = H * 0.27;
+      const rodLen = 285;
+      const swing = Math.sin(t * 2.85) * 0.44;
+
+      // Graduated arcane divination arc below
+      ctx.strokeStyle = 'rgba(224, 198, 140, 0.34)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(pivX, pivY, rodLen + 26, Math.PI * 0.5 - 0.56, Math.PI * 0.5 + 0.56);
+      ctx.stroke();
+      for (let i = -4; i <= 4; i++) {
+        const a = Math.PI * 0.5 + i * 0.125;
+        ctx.strokeStyle = i === 0 ? 'rgba(248, 222, 162, 0.72)' : 'rgba(208, 220, 236, 0.36)';
+        ctx.lineWidth = i === 0 ? 2.0 : 1.2;
+        ctx.beginPath();
+        ctx.moveTo(pivX + Math.cos(a) * (rodLen + 18), pivY + Math.sin(a) * (rodLen + 18));
+        ctx.lineTo(pivX + Math.cos(a) * (rodLen + 34), pivY + Math.sin(a) * (rodLen + 34));
+        ctx.stroke();
+      }
+
+      // Luminous vapor echo trail behind the swinging bob
+      for (let tr = 4; tr >= 1; tr--) {
+        const pastSw = Math.sin((t - tr * 0.045) * 2.85) * 0.44;
+        const tx = pivX + Math.sin(pastSw) * rodLen;
+        const ty = pivY + Math.cos(pastSw) * rodLen;
+        ctx.fillStyle = `rgba(226, 204, 152, ${(0.18 - tr * 0.036).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 14 - tr * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Delicate chain & top ring
+      const bobX = pivX + Math.sin(swing) * rodLen;
+      const bobY = pivY + Math.cos(swing) * rodLen;
+      ctx.strokeStyle = 'rgba(232, 222, 198, 0.68)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(pivX, pivY);
+      ctx.lineTo(bobX - Math.sin(swing) * 22, bobY - Math.cos(swing) * 22);
+      ctx.stroke();
+      ctx.fillStyle = '#e8cc90';
+      ctx.beginPath();
+      ctx.arc(pivX, pivY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Faceted Victorian silver-gold crystal plumb bob
+      ctx.save();
+      ctx.translate(bobX, bobY);
+      ctx.rotate(-swing);
+      const bobGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 44);
+      bobGlow.addColorStop(0, 'rgba(255, 236, 186, 0.45)');
+      bobGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bobGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#e7eef8';
+      ctx.strokeStyle = '#e8c47a';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(13, -4);
+      ctx.lineTo(0, 28);
+      ctx.lineTo(-13, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (idx === 5) {
+      // 5: Quicksilver Vortex — 3 logarithmic spiral arms of luminous mercury pearls curling inward
+      ctx.translate(cx, cy);
+      for (let arm = 0; arm < 3; arm++) {
+        const baseA = (arm / 3) * Math.PI * 2 - t * 1.15;
+        ctx.beginPath();
+        for (let s = 0; s <= 32; s++) {
+          const frac = s / 32;
+          const r = 16 + frac * 185;
+          const ang = baseA + frac * 3.1;
+          const x = Math.cos(ang) * r;
+          const y = Math.sin(ang) * r;
+          if (s === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = arm === 0 ? 'rgba(238, 206, 138, 0.34)' : 'rgba(202, 218, 240, 0.30)';
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+
+        // Swirling mercury droplets flowing inward along each arm
+        for (let k = 0; k < 12; k++) {
+          const u = ((k / 12) - (t * 0.42 % 1) + 1) % 1;
+          const r = 14 + u * 185;
+          const ang = baseA + u * 3.1;
+          const x = Math.cos(ang) * r;
+          const y = Math.sin(ang) * r;
+          const da = Math.sin(u * Math.PI) * 0.90;
+          const dr = 2.2 + (1 - u) * 3.8;
+          ctx.fillStyle = k % 3 === 0
+            ? `rgba(250, 224, 162, ${da.toFixed(3)})`
+            : `rgba(228, 238, 252, ${da.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(x, y, dr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      const coreG = ctx.createRadialGradient(0, 0, 1, 0, 0, 28);
+      coreG.addColorStop(0, '#ffffff');
+      coreG.addColorStop(0.45, 'rgba(244, 218, 160, 0.65)');
+      coreG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = coreG;
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (idx === 6) {
+      // 6: Crystalline Frost Filigree — 6-fold Victorian frost & gold dendrites crystallizing outward
+      ctx.translate(cx, cy);
+      const grow = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.1 - Math.PI * 0.5));
+      ctx.rotate(t * 0.18);
+      for (let i = 0; i < 6; i++) {
+        ctx.save();
+        ctx.rotate((i / 6) * Math.PI * 2);
+        const len = 175 * grow;
+        ctx.strokeStyle = 'rgba(222, 234, 248, 0.72)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(len, 0);
+        ctx.stroke();
+
+        // Symmetrical secondary filigree branches
+        for (let b = 1; b <= 3; b++) {
+          const pos = len * (b * 0.27);
+          const bLen = (48 - b * 9) * smoothstep(b * 0.22, 0.95, grow);
+          if (bLen > 1) {
+            ctx.strokeStyle = b === 2 ? 'rgba(240, 210, 144, 0.70)' : 'rgba(206, 222, 242, 0.56)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pos, 0);
+            ctx.lineTo(pos + bLen * 0.62, -bLen * 0.76);
+            ctx.moveTo(pos, 0);
+            ctx.lineTo(pos + bLen * 0.62, bLen * 0.76);
+            ctx.stroke();
+          }
+        }
+        // Tip diamond glint
+        ctx.fillStyle = 'rgba(248, 242, 224, 0.84)';
+        ctx.beginPath();
+        ctx.arc(len, 0, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Subtle hexagonal core frame
+      ctx.strokeStyle = 'rgba(238, 208, 146, 0.62)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const r = 34 * grow + 8;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.stroke();
+    } else {
+      // 7: Door of Light Portals — infinite breathing nested silver-gold diamond & octagram gates
+      ctx.translate(cx, cy);
+      for (let p = 0; p < 5; p++) {
+        const phase = (t * 0.52 + p / 5) % 1;
+        const size = 24 + Math.pow(phase, 1.35) * 195;
+        const pa = Math.sin(phase * Math.PI) * 0.82;
+        ctx.save();
+        ctx.rotate((p % 2 === 0 ? 1 : -1) * (0.18 * phase) + (p % 2 === 0 ? 0 : Math.PI * 0.25));
+        ctx.strokeStyle = p % 2 === 0
+          ? `rgba(244, 218, 158, ${pa.toFixed(3)})`
+          : `rgba(216, 230, 248, ${(pa * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.0 + (1 - phase) * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -size * 1.15);
+        ctx.lineTo(size * 0.86, 0);
+        ctx.lineTo(0, size * 1.15);
+        ctx.lineTo(-size * 0.86, 0);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+      const centerG = ctx.createRadialGradient(0, 0, 2, 0, 0, 42);
+      centerG.addColorStop(0, 'rgba(255, 246, 218, 0.72)');
+      centerG.addColorStop(0.5, 'rgba(222, 194, 134, 0.24)');
+      centerG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = centerG;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
 
   function drawGlassReplyText(dt) {
     if (!drawTextInGlass || !tctx || !textTex) return;
@@ -121,8 +578,9 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     if (Math.abs(targetShift - state.replyShiftLerp) < 0.004) state.replyShiftLerp = targetShift;
 
     const nauseaHide = 1 - smoothstep(0.05, 0.42, state.nauseaLevel);
+    const diviningHide = 1 - smoothstep(0.04, 0.44, state.diviningFade);
     const eraseDim = state.replyErasing ? 0.10 : 1.0;
-    const alpha = nauseaHide * eraseDim;
+    const alpha = nauseaHide * diviningHide * eraseDim;
 
     const text = (state.replyText || '').trim();
     const sig = `${text}|${state.replyTone}|${Math.round(state.replyShiftLerp * 60)}|${Math.round(alpha * 50)}|${fontsReadyDirty ? 'f' : ''}`;
@@ -491,9 +949,32 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
   }
 
   function update(nowSec, dt) {
-    const eyeShouldOpen = (state.mood === 'adam_1' || state.mood === 'adam_2');
+    const eyeShouldOpen = !state.divining && (state.mood === 'adam_1' || state.mood === 'adam_2');
     state.adamEyeOpen += ((eyeShouldOpen ? 1 : 0) - state.adamEyeOpen) * (1 - Math.exp(-dt * 4.0));
     state.nauseaLevel += ((state.mood === 'nauseous' ? 1 : 0) - state.nauseaLevel) * (1 - Math.exp(-dt * 4.2));
+
+    // Rotating 8-visual procedural divination state machine while awaiting /api/arrodes
+    if (state.divining && !wasDivining) {
+      state.diviningVisualIdx = pickNextDiviningVisual(state.diviningVisualIdx);
+      state.diviningPrevIdx = -1;
+      state.diviningSwapT = 1;
+      state.diviningNextSwapAt = nowSec + 0.92 + Math.random() * 0.25;
+      state.diviningSeed += 1;
+    }
+    wasDivining = state.divining;
+    const divTarget = state.divining ? 1 : 0;
+    state.diviningFade += (divTarget - state.diviningFade) * (1 - Math.exp(-dt * (state.divining ? 9.0 : 7.0)));
+    if (Math.abs(divTarget - state.diviningFade) < 0.005) state.diviningFade = divTarget;
+
+    if (state.divining && !reduceMotion && nowSec >= state.diviningNextSwapAt) {
+      state.diviningPrevIdx = state.diviningVisualIdx;
+      state.diviningVisualIdx = pickNextDiviningVisual(state.diviningVisualIdx);
+      state.diviningSwapT = 0;
+      state.diviningNextSwapAt = nowSec + 0.92 + Math.random() * 0.30;
+    }
+    if (state.diviningSwapT < 1) {
+      state.diviningSwapT = clamp(state.diviningSwapT + dt * 2.8, 0, 1);
+    }
 
     if (state.mood === 'adam_1' && nowSec >= state.nextBlinkAt) {
       state.blinkStart = nowSec;
@@ -600,6 +1081,15 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
         ly = clamp((state.cursorNy - 0.45) * 28 - Math.sin(state.mirrorPitch) * 20, -16, 16);
       }
       drawAdamSingleEye(W * 0.5, H * 0.255, lockedOnYou ? 1.12 : 1.04, state.adamEyeOpen * blinkMult, lx, ly, lockedOnYou);
+    }
+
+    // 8 Rotating Procedural Waiting Visuals inside Smoked Mercury Glass (while awaiting /api/arrodes!)
+    if (state.diviningFade > 0.01 && state.nauseaLevel < 0.2) {
+      const swapEase = smoothstep(0, 1, state.diviningSwapT);
+      if (state.diviningPrevIdx >= 0 && swapEase < 0.99) {
+        drawDiviningVisual(state.diviningPrevIdx, nowSec, state.diviningFade * (1 - swapEase));
+      }
+      drawDiviningVisual(state.diviningVisualIdx, nowSec, state.diviningFade * swapEase);
     }
 
     // Dirty-flagged 3D in-glass typography layer (separate texture -> zero per-frame mipmap cost!)

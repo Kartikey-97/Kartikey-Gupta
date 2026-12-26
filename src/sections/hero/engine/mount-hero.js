@@ -88,19 +88,19 @@ export function mountHeroEngine({ isDev = false } = {}) {
 
   const envRT = buildMysticEnvironment(renderer);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 2.0;
+  scene.environmentIntensity = 0.96;
 
-  scene.add(new THREE.AmbientLight(0xd8cbb8, 0.24));
+  scene.add(new THREE.AmbientLight(0xd8cbb8, 0.06));
 
-  const keyLight = new THREE.PointLight(0xffe6ba, 32.0, 22, 1.55);
+  const keyLight = new THREE.PointLight(0xffe6ba, 38.0, 22, 1.55);
   keyLight.position.set(1.5, 1.8, 2.75);
   scene.add(keyLight);
 
-  const rimLight = new THREE.PointLight(0x9fb2cc, 9.2, 24, 1.6);
+  const rimLight = new THREE.PointLight(0x9fb2cc, 7.2, 24, 1.6);
   rimLight.position.set(-4.8, 3.4, 2.2);
   scene.add(rimLight);
 
-  const edgeLight = new THREE.PointLight(0xd4a962, 5.8, 20, 1.7);
+  const edgeLight = new THREE.PointLight(0xd4a962, 4.6, 20, 1.7);
   edgeLight.position.set(4.4, -3.2, 1.7);
   scene.add(edgeLight);
 
@@ -111,16 +111,16 @@ export function mountHeroEngine({ isDev = false } = {}) {
 
   const fogEngine = createSpringPuffFog(fogCanvas, reduceMotion);
 
-  // Baked-in optimal relief & metallic foil settings
+  // Baked-in optimal relief & high-contrast obsidian-gold foil settings
   const tuning = {
     preset: ACTIVE_FRONT_PRESET,
-    normalScale: 1.20,
+    normalScale: 1.38,
     dispScale: 0.015,
-    keyIntensity: 32.0,
-    envIntensity: 2.0,
-    outerFog: 1.18,
-    cardFog: 0.06,
-    nameFog: 0.02
+    keyIntensity: 38.0,
+    envIntensity: 0.96,
+    outerFog: 1.84,
+    cardFog: 0.02,
+    nameFog: 0.01
   };
 
   let activeCardW = 2.4;
@@ -162,9 +162,9 @@ export function mountHeroEngine({ isDev = false } = {}) {
       metalness: 1.0,
       emissive: new THREE.Color(0xfff0cf),
       emissiveMap: maps.emissiveMap,
-      emissiveIntensity: 0.45,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.46
+      emissiveIntensity: 0.16,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.38
     });
   }
 

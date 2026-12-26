@@ -115,8 +115,8 @@ function createSpringPuffFog(canvas, reduceMotion) {
     fw = canvas.width = Math.max(1, Math.ceil(iw * fogScale));
     fh = canvas.height = Math.max(1, Math.ceil(ih * fogScale));
     const small = iw < 768;
-    const total = small ? 36 : 64;
-    const outerCount = Math.round(total * 0.66);
+    const total = small ? 38 : 68;
+    const outerCount = Math.round(total * 0.74);
     wisps = [];
     const rng = createRNG(9001);
 
@@ -128,12 +128,12 @@ function createSpringPuffFog(canvas, reduceMotion) {
 
       if (isOuter) {
         const band = rng();
-        if (band < 0.40) {
-          x = rng() * fw * Math.max(0.22, cardZone.cx - cardZone.hw + 0.10);
-        } else if (band < 0.80) {
-          const startX = Math.min(0.78, cardZone.cx + cardZone.hw - 0.10);
+        if (band < 0.44) {
+          x = rng() * fw * Math.max(0.24, cardZone.cx - cardZone.hw + 0.08);
+        } else if (band < 0.88) {
+          const startX = Math.min(0.76, cardZone.cx + cardZone.hw - 0.08);
           x = (startX + rng() * (1 - startX)) * fw;
-        } else if (band < 0.92) {
+        } else if (band < 0.94) {
           y = (0.82 + rng() * 0.24) * fh;
         } else {
           y = (-0.08 + rng() * 0.26) * fh;
@@ -179,7 +179,7 @@ function createSpringPuffFog(canvas, reduceMotion) {
     const scrollAtten = 1 - smoothstep(0.28, 1.0, scrollProgress) * 0.62;
 
     // Gentle backlit volumetric golden-slate veil directly behind the Fool's eclipse
-    const bgGlowA = clamp(0.16 * scrollAtten, 0, 0.22);
+    const bgGlowA = clamp(0.08 * scrollAtten, 0, 0.12);
     if (bgGlowA > 0.005) {
       const gr = fc.createRadialGradient(fw * 0.5, fh * 0.34 + scrollShiftY * 0.3, 8, fw * 0.5, fh * 0.44 + scrollShiftY * 0.3, Math.max(fw, fh) * 0.48);
       gr.addColorStop(0, `rgba(196, 174, 134, ${bgGlowA.toFixed(3)})`);
@@ -230,7 +230,7 @@ function createSpringPuffFog(canvas, reduceMotion) {
       const ny = cy * invH;
 
       const dCard = sdBox(nx * asp, ny, cardZone.cx * asp, cardZone.cy, cardZone.hw * asp, cardZone.hh);
-      const outsideCard = smoothstep(-0.08, 0.22, dCard);
+      const outsideCard = smoothstep(-0.03, 0.16, dCard);
       let zoneWeight = lerp(tuning.cardFog, tuning.outerFog, outsideCard);
 
       const nameInfluence = 1 - smoothstep(0.05, 0.42, scrollProgress);
@@ -250,7 +250,7 @@ function createSpringPuffFog(canvas, reduceMotion) {
       const bottomCenter = (1 - smoothstep(0.0, 0.28, Math.abs(nx - 0.5))) * smoothstep(0.68, 0.96, ny);
       const bottomAtten = 1 - bottomCenter * 0.42;
 
-      const finalAlpha = clamp(b.a * zoneWeight * lanternPocket * scrollAtten * bottomAtten, 0, 0.46);
+      const finalAlpha = clamp(b.a * zoneWeight * lanternPocket * scrollAtten * bottomAtten, 0, 0.68);
       if (finalAlpha > 0.004) {
         fc.save();
         fc.translate(cx, cy);

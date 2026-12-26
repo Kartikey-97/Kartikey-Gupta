@@ -481,15 +481,19 @@ function compileArtworkPBR(img, renderer, maskType, cropInset = 0) {
       nd[k + 3] = 255;
 
       const highPass = lC - lumMed[idx];
-      const cavityAO = clamp(1.0 + highPass * 0.52, 0.76, 1.14);
+      const cavityAO = clamp(1.0 + highPass * 0.62, 0.70, 1.16);
+      // Archival chiaroscuro S-curve: deepens dark ink skies/cloaks to rich obsidian while keeping gilded ridges bright!
+      const shadowToe = lerp(0.42, 1.0, smoothstep(0.10, 0.52, lC));
+      const goldPop = 1.0 + smoothstep(0.48, 0.88, lC) * 0.14;
+      const contrastMul = cavityAO * shadowToe * goldPop;
 
       const isFoilInk = smoothstep(0.28, 0.66, lC) * foilMask;
       const metalVal = clamp(0.05 + isFoilInk * 0.89 + smoothstep(0.72, 0.94, lC) * 0.14, 0, 0.96);
       const roughVal = clamp(0.86 - isFoilInk * 0.65 - smoothstep(0.45, 0.90, lC) * 0.14, 0.18, 0.92);
 
-      ad[k]     = clamp(Math.round(ad[k] * cavityAO * (1.0 + isFoilInk * 0.11)), 0, 255);
-      ad[k + 1] = clamp(Math.round(ad[k + 1] * cavityAO * (1.0 + isFoilInk * 0.05)), 0, 255);
-      ad[k + 2] = clamp(Math.round(ad[k + 2] * cavityAO * (1.0 - isFoilInk * 0.07)), 0, 255);
+      ad[k]     = clamp(Math.round(ad[k] * contrastMul * (1.0 + isFoilInk * 0.14)), 0, 255);
+      ad[k + 1] = clamp(Math.round(ad[k + 1] * contrastMul * (1.0 + isFoilInk * 0.06)), 0, 255);
+      ad[k + 2] = clamp(Math.round(ad[k + 2] * contrastMul * (1.0 - isFoilInk * 0.08)), 0, 255);
 
       const rv = (roughVal * 255) | 0;
       rd[k] = rd[k + 1] = rd[k + 2] = rv;
