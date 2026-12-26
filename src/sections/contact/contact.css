@@ -83,6 +83,35 @@ body.mirror-grabbing { cursor: grabbing !important;
   color: var(--muted);
   font: 400 16px/1.62 var(--font-dm-sans), sans-serif;
   margin: 0; }
+#sec-contact .field-record { display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 550px; }
+#sec-contact .record-cell { display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(18, 16, 15, 0.78);
+  border: 1px solid rgba(200, 169, 106, 0.18); }
+#sec-contact .record-tag { font: 500 8.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass); }
+#sec-contact .record-title { font: 500 12px/1.28 var(--font-dm-sans), sans-serif;
+  color: #F4EFE5; }
+#sec-contact .record-meta { font: 400 10.5px/1.3 var(--font-dm-sans), sans-serif;
+  color: rgba(238, 234, 226, 0.56); }
+@media (max-width: 620px) {
+  #sec-contact .field-record { grid-template-columns: 1fr; }
+}
+#sec-contact .mirror-reply.divining { color: rgba(226, 234, 246, 0.78);
+  font-style: italic;
+  animation: mirrorDiviningPulse 1.35s ease-in-out infinite; }
+@keyframes mirrorDiviningPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.96; }
+}
 #sec-contact .contact-links { display: flex;
   flex-direction: column;
   gap: 11px;
@@ -131,20 +160,20 @@ body.mirror-grabbing { cursor: grabbing !important;
 #sec-contact .quick-wrap { display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  max-width: 550px;
+  gap: 6px;
+  max-width: 560px;
   margin-top: 2px; }
-#sec-contact .quick-tag { font: 500 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.16em;
+#sec-contact .quick-tag { font: 500 9.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgba(238, 234, 226, 0.50);
-  margin-right: 4px; }
+  margin-right: 2px; }
 #sec-contact .quick-pill { background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(200, 169, 106, 0.16);
   color: rgba(238, 234, 226, 0.76);
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font: 400 12.5px var(--font-dm-sans), sans-serif;
+  font: 400 12px var(--font-dm-sans), sans-serif;
   cursor: pointer;
   transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease; }
 #sec-contact .quick-pill:hover { border-color: var(--brass);

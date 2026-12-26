@@ -38,6 +38,34 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'sec-contact', label: 'Contact', href: '#sec-contact' },
 ];
 
+export interface RecordItem {
+  id: string;
+  tag: string;
+  title: string;
+  meta: string;
+}
+
+export const RECORD_ITEMS: RecordItem[] = [
+  {
+    id: 'experience',
+    tag: 'EXPERIENCE',
+    title: 'SWE Intern · Technoledge India',
+    meta: 'Apr–Jun 2026 · Django & NLP Parser',
+  },
+  {
+    id: 'education',
+    tag: 'EDUCATION',
+    title: 'B.Tech CSE · ABES Engg. College',
+    meta: '8.05 CGPA · Expected Jun 2028',
+  },
+  {
+    id: 'honors',
+    tag: 'DISTINCTION',
+    title: "1st · Smart ABES Hackathon '26",
+    meta: 'Top 25 InnovaHack · CodeChef 1615',
+  },
+];
+
 export const CONTACT_LINKS: ContactLink[] = [
   {
     id: 'email',

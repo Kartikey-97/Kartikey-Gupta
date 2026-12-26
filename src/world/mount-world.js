@@ -400,10 +400,24 @@ export function mountUnifiedWorld({
     const nowMs = Date.now();
     if (MIRROR_API_ENDPOINT && nowMs - lastApiCallAt >= 2000) {
       lastApiCallAt = nowMs;
+      if (callbacks.onMirrorPending) callbacks.onMirrorPending(true);
+      parlorSt.glassEngine.state.mood = 'normal';
+      parlorSt.glassEngine.state.replyText = 'The mercury clouds…';
+      parlorSt.glassEngine.state.replyTone = 'divining';
+      parlorSt.glassEngine.state.replyShift = 'none';
+      if (callbacks.onMirrorReply) callbacks.onMirrorReply('The mercury clouds…', 'divining', 'none');
       try {
         const res = await fetch(MIRROR_API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: cleaned }) });
-        if (res.ok) { const data = await res.json(); sessionApiCache.set(cacheKey, data); applyMirrorResponse(data); return; }
-      } catch { /* fallback below */ }
+        if (res.ok) {
+          const data = await res.json();
+          sessionApiCache.set(cacheKey, data);
+          if (callbacks.onMirrorPending) callbacks.onMirrorPending(false);
+          applyMirrorResponse(data);
+          return;
+        }
+      } catch { /* fallback below */ } finally {
+        if (callbacks.onMirrorPending) callbacks.onMirrorPending(false);
+      }
     }
     const local = evaluateLocalRAG(cleaned);
     sessionApiCache.set(cacheKey, local);
@@ -488,6 +502,7 @@ export function mountUnifiedWorld({
 
   let rafId = 0, disposed = false, prevNow = performance.now();
   let lastBroadcastStation = '', lastBroadcastProg = -1, lastMirrorTick = 0, lastFogTick = 0;
+  let lastOverlayX = -9999, lastOverlayY = -9999, lastOverlayOp = -1;
   let frameCount = 0, frameSumMs = 0, avgFrameMs = 16.6;
 
   function animate(now) {
@@ -569,11 +584,15 @@ export function mountUnifiedWorld({
 
     rovingKey.position.copy(sample.keyPos);
     rovingKey.color.copy(sample.keyColor);
-    // Black Emperor Easter Egg chills Study desk lighting into eerie sapphire-blue!
-    if (activeStation === 'desk' && deskSt.getCorruption() > 0.01) {
-      rovingKey.color.lerp(new THREE.Color(0x5292ff), deskSt.getCorruption() * 0.85);
+    let keyFlickerMult = 1.0;
+    // Black Emperor Easter Egg chills Study desk lighting into eerie sapphire-blue + organic lantern draft flicker!
+    if (activeStation === 'desk') {
+      if (deskSt.getCorruption() > 0.01) {
+        rovingKey.color.lerp(new THREE.Color(0x5292ff), deskSt.getCorruption() * 0.85);
+      }
+      keyFlickerMult = lerp(0.84, 1.12, clamp((deskSt.getLanternFlicker() - 0.20) / 1.10, 0, 1));
     }
-    rovingKey.intensity = sample.keyInt * handoffLightMult;
+    rovingKey.intensity = sample.keyInt * handoffLightMult * keyFlickerMult;
     rovingRim.position.copy(sample.rimPos);
     rovingRim.color.copy(sample.rimColor);
     rovingRim.intensity = sample.rimInt * handoffLightMult;
@@ -647,7 +666,7 @@ export function mountUnifiedWorld({
     const dDesk = camera.position.distanceTo(WORLD_ANCHORS.desk);
     deskSt.root.visible = dDesk < 28 && camera.position.y < 28;
     if (deskSt.root.visible) {
-      deskSt.update(t, readAllDiary ? 1 : sample.diaryProgress, now);
+      deskSt.update(t, dt, readAllDiary ? 1 : sample.diaryProgress, now);
     }
 
     const dQuarry = camera.position.distanceTo(WORLD_ANCHORS.quarry);
@@ -662,7 +681,7 @@ export function mountUnifiedWorld({
     }
 
     const dArchive = camera.position.distanceTo(WORLD_ANCHORS.archive);
-    archiveSt.root.visible = dArchive < 34 && camera.position.y < -6;
+    archiveSt.root.visible = dArchive < 34 && camera.position.y < -6 && camera.position.z > -21.5;
     if (archiveSt.root.visible) {
       archiveSt.turnGroup.rotation.y = spin.archive.angle;
       const effectiveHover = hudHoveredArtifactIdx >= 0 ? hudHoveredArtifactIdx : rayHoveredArtifactIdx;
@@ -751,25 +770,37 @@ export function mountUnifiedWorld({
         parlorSt.monocle3D.scale.setScalar(lerp(0.86, 0.94, mt));
       }
 
-      if (now - lastMirrorTick > 45) {
+      const mirrorMood = parlorSt.glassEngine.state.mood;
+      const mirrorInterval = (mirrorMood === 'nauseous' || mirrorMood === 'adam_1' || mirrorMood === 'adam_2') ? 32 : 55;
+      if (now - lastMirrorTick > mirrorInterval) {
+        const mDt = Math.min(0.1, (now - lastMirrorTick) * 0.001);
         lastMirrorTick = now;
         parlorSt.glassEngine.state.cursorNx = pointer.nx;
         parlorSt.glassEngine.state.cursorNy = pointer.ny;
         parlorSt.glassEngine.state.mirrorYaw = spin.parlor.angle;
         parlorSt.glassEngine.state.replyErasing = mirrorFx.isActive();
-        parlorSt.glassEngine.update(t, 0.045);
+        parlorSt.glassEngine.update(t, mDt);
       }
 
       if (mirrorOverlay) {
-        parlorSt.root.updateMatrixWorld();
+        parlorSt.textAnchor.updateWorldMatrix(true, false);
         parlorSt.textAnchor.getWorldPosition(projVec);
         projVec.project(camera);
         const mx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
         const my = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-        mirrorOverlay.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        mirrorOverlay.style.opacity = sample.stationWeights.parlor.toFixed(3);
+        const op = sample.stationWeights.parlor;
+        if (Math.abs(mx - lastOverlayX) > 0.25 || Math.abs(my - lastOverlayY) > 0.25) {
+          lastOverlayX = mx;
+          lastOverlayY = my;
+          mirrorOverlay.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+        if (Math.abs(op - lastOverlayOp) > 0.004) {
+          lastOverlayOp = op;
+          mirrorOverlay.style.opacity = op.toFixed(3);
+        }
       }
-    } else if (mirrorOverlay) {
+    } else if (mirrorOverlay && lastOverlayOp !== 0) {
+      lastOverlayOp = 0;
       mirrorOverlay.style.opacity = '0';
     }
 

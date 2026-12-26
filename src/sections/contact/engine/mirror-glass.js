@@ -8,21 +8,66 @@ import { clamp, lerp, smoothstep, makeCanvas, createRNG } from '@/engine/shared/
 function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
   const drawTextInGlass = Boolean(options.drawTextInGlass);
   const W = 720, H = 1050;
-  // 2x Retina supersampling (1440x2100) + max GPU anisotropy -> razor-sharp serif typography inside the 3D silver glass!
-  const scale = drawTextInGlass ? 2 : 0.5;
+  // Fast 360x525 living mercury glass (16x fewer pixels + zero per-frame mipmap rebuilds!)
+  const scale = 0.5;
   const cv = makeCanvas(Math.round(W * scale), Math.round(H * scale));
   const ctx = cv.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  // Separate dirty-flagged high-res 3D in-glass typography layer (ZERO per-frame uploads/mipmaps when idle!)
+  let textCv = null;
+  let tctx = null;
+  let textTex = null;
+  let lastTextSig = '';
+  let fontsReadyDirty = false;
   if (drawTextInGlass) {
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
-  } else {
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
+    const tScale = 1.5; // 1080x1575 retina serif typography with 16x anisotropy
+    textCv = makeCanvas(Math.round(W * tScale), Math.round(H * tScale));
+    tctx = textCv.getContext('2d');
+    tctx.setTransform(tScale, 0, 0, tScale, 0, 0);
+    textTex = new THREE.CanvasTexture(textCv);
+    textTex.colorSpace = THREE.SRGBColorSpace;
+    textTex.generateMipmaps = true;
+    textTex.minFilter = THREE.LinearMipmapLinearFilter;
+    textTex.magFilter = THREE.LinearFilter;
+    textTex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { fontsReadyDirty = true; });
+    }
+  }
+
+  // Pre-baked soft radial mist wisp sprite (avoids 10x createRadialGradient allocations per tick!)
+  const wispSprite = makeCanvas(64, 64);
+  {
+    const wc = wispSprite.getContext('2d');
+    const wg = wc.createRadialGradient(32, 32, 2, 32, 32, 32);
+    wg.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    wg.addColorStop(0.55, 'rgba(255, 255, 255, 0.32)');
+    wg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    wc.fillStyle = wg;
+    wc.fillRect(0, 0, 64, 64);
+  }
+  const wispTintCv = makeCanvas(64, 64);
+  const wispTintCtx = wispTintCv.getContext('2d');
+  let lastWispTint = '';
+  function getTintedWisp(r, g, b) {
+    const key = `${r},${g},${b}`;
+    if (key !== lastWispTint) {
+      lastWispTint = key;
+      wispTintCtx.clearRect(0, 0, 64, 64);
+      wispTintCtx.globalCompositeOperation = 'source-over';
+      wispTintCtx.drawImage(wispSprite, 0, 0);
+      wispTintCtx.globalCompositeOperation = 'source-in';
+      wispTintCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+      wispTintCtx.fillRect(0, 0, 64, 64);
+      wispTintCtx.globalCompositeOperation = 'source-over';
+    }
+    return wispTintCv;
   }
 
   const irisRng = createRNG(4099);
@@ -70,27 +115,38 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
   };
 
   function drawGlassReplyText(dt) {
-    if (!drawTextInGlass || !state.replyText) return;
+    if (!drawTextInGlass || !tctx || !textTex) return;
     const targetShift = state.replyShift === 'amon' ? 1.0 : state.replyShift === 'adam' ? 0.85 : 0.0;
     state.replyShiftLerp += (targetShift - state.replyShiftLerp) * (1 - Math.exp(-dt * 7.5));
+    if (Math.abs(targetShift - state.replyShiftLerp) < 0.004) state.replyShiftLerp = targetShift;
 
     const nauseaHide = 1 - smoothstep(0.05, 0.42, state.nauseaLevel);
     const eraseDim = state.replyErasing ? 0.10 : 1.0;
     const alpha = nauseaHide * eraseDim;
-    if (alpha <= 0.01) return;
 
-    const text = state.replyText.trim();
+    const text = (state.replyText || '').trim();
+    const sig = `${text}|${state.replyTone}|${Math.round(state.replyShiftLerp * 60)}|${Math.round(alpha * 50)}|${fontsReadyDirty ? 'f' : ''}`;
+    if (sig === lastTextSig) return;
+    lastTextSig = sig;
+    fontsReadyDirty = false;
+
+    tctx.clearRect(0, 0, W, H);
+    if (!text || alpha <= 0.01) {
+      textTex.needsUpdate = true;
+      return;
+    }
+
     const len = text.length;
-    const isLore = state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'adam';
+    const isLore = state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'adam' || state.replyTone === 'divining';
     const fontSize = len > 170 ? 35 : len > 110 ? 40 : (isLore ? 48 : 45);
     const lineHeight = Math.round(fontSize * 1.36);
     const maxW = 540;
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = `${state.replyTone === 'lore' || state.replyTone === 'golden' ? 'italic ' : ''}500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    tctx.save();
+    tctx.globalAlpha = state.replyTone === 'divining' ? alpha * 0.78 : alpha;
+    tctx.font = `${state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'divining' ? 'italic ' : ''}500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+    tctx.textAlign = 'center';
+    tctx.textBaseline = 'middle';
 
     // Word-wrap cleanly inside the smoked silver oval width
     const words = text.split(/\s+/);
@@ -98,7 +154,7 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     let cur = '';
     for (let i = 0; i < words.length; i++) {
       const test = cur ? `${cur} ${words[i]}` : words[i];
-      if (ctx.measureText(test).width > maxW && cur) {
+      if (tctx.measureText(test).width > maxW && cur) {
         lines.push(cur);
         cur = words[i];
       } else {
@@ -113,28 +169,33 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
 
     // Crisp luminous ink recessed cleanly inside the smoked mercury mirror (tight shadow -> zero fuzzy blur!)
     if (state.replyTone === 'golden') {
-      ctx.fillStyle = '#ffe9ae';
-      ctx.shadowColor = 'rgba(242, 200, 108, 0.45)';
-      ctx.shadowBlur = 8;
+      tctx.fillStyle = '#ffe9ae';
+      tctx.shadowColor = 'rgba(242, 200, 108, 0.45)';
+      tctx.shadowBlur = 7;
     } else if (state.replyTone === 'adam') {
-      ctx.fillStyle = '#f8d88a';
-      ctx.shadowColor = 'rgba(232, 184, 88, 0.36)';
-      ctx.shadowBlur = 7;
+      tctx.fillStyle = '#f8d88a';
+      tctx.shadowColor = 'rgba(232, 184, 88, 0.36)';
+      tctx.shadowBlur = 6;
+    } else if (state.replyTone === 'divining') {
+      tctx.fillStyle = '#d7e2f2';
+      tctx.shadowColor = 'rgba(148, 184, 232, 0.42)';
+      tctx.shadowBlur = 8;
     } else if (state.replyTone === 'lore') {
-      ctx.fillStyle = '#f3e1b2';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-      ctx.shadowBlur = 6;
+      tctx.fillStyle = '#f3e1b2';
+      tctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      tctx.shadowBlur = 5;
     } else {
-      ctx.fillStyle = '#f6f3ec';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-      ctx.shadowBlur = 6;
+      tctx.fillStyle = '#f6f3ec';
+      tctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+      tctx.shadowBlur = 5;
     }
-    ctx.shadowOffsetY = 2;
+    tctx.shadowOffsetY = 2;
 
     for (let i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], W * 0.5, startY + i * lineHeight);
+      tctx.fillText(lines[i], W * 0.5, startY + i * lineHeight);
     }
-    ctx.restore();
+    tctx.restore();
+    textTex.needsUpdate = true;
   }
 
   /**
@@ -476,6 +537,7 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     else if (isCold) { mr = 94; mg = 132; mb = 196; }
     else if (isAdam) { mr = 216; mg = 176; mb = 104; }
 
+    const tintedWisp = getTintedWisp(mr, mg, mb);
     for (const w of wisps) {
       if (!reduceMotion) {
         const speedMult = (isSick || isTerrified) ? 2.1 : 0.85;
@@ -484,12 +546,10 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
       }
       const cx = w.x * W, cy = w.y * H, rad = w.r * H;
       const a = ((isSick || isTerrified) ? 0.068 : 0.044) + Math.sin(nowSec * ((isSick || isTerrified) ? 2.8 : 1.1) + w.phase) * 0.018;
-      const wg = ctx.createRadialGradient(cx, cy, rad * 0.05, cx, cy, rad);
-      wg.addColorStop(0, `rgba(${mr}, ${mg}, ${mb}, ${a.toFixed(3)})`);
-      wg.addColorStop(1, `rgba(${mr}, ${mg}, ${mb}, 0)`);
-      ctx.fillStyle = wg;
-      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      ctx.globalAlpha = a;
+      ctx.drawImage(tintedWisp, cx - rad, cy - rad, rad * 2, rad * 2);
     }
+    ctx.globalAlpha = 1;
 
     // Subtle drifting mercury-silver dust motes suspended behind the smoked glass
     for (let i = 0; i < motes.length; i++) {
@@ -542,7 +602,7 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
       drawAdamSingleEye(W * 0.5, H * 0.255, lockedOnYou ? 1.12 : 1.04, state.adamEyeOpen * blinkMult, lx, ly, lockedOnYou);
     }
 
-    // Crisp 3D in-glass reply typography (physically inside the silver mirror -> 100% immune to CSS perspective drift!)
+    // Dirty-flagged 3D in-glass typography layer (separate texture -> zero per-frame mipmap cost!)
     drawGlassReplyText(dt);
 
     // Deep recessed oval bezel shadow so glass sits physically behind the heavy sculpted baroque frame
@@ -557,7 +617,7 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     tex.needsUpdate = true;
   }
 
-  return { tex, state, update };
+  return { tex, textTex, state, update };
 }
 
 

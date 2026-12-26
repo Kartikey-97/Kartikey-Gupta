@@ -104,7 +104,7 @@ export function ProjectsSection() {
                 <div>
                   <h2 id="dossierTitle">PhaseSight</h2>
                   <div className="dossier-subtitle" id="dossierSubtitle">
-                    LLM Inference Engine
+                    OPTICAL VIBRATION ANALYZER
                   </div>
                 </div>
                 <div className="rubber-stamp" id="dossierStamp">
@@ -112,6 +112,8 @@ export function ProjectsSection() {
                   <small>RECORDED 2026</small>
                 </div>
               </div>
+
+              <div className="dossier-metric-strip" id="dossierMetric" />
 
               <div className="ink-rule" />
 

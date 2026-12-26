@@ -45,7 +45,7 @@ function buildNormalFromHeight(heightCanvas, strength = 2.4) {
 function toTex(cv, renderer, isColor = true) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+  tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
   return tex;
 }
 
@@ -511,39 +511,34 @@ function makeSlipPBR(renderer) {
     hc.beginPath(); hc.moveTo(x, y); hc.lineTo(x + len, y + (rng() - 0.5) * 5); hc.stroke();
   }
 
-  // Faint dried inkwell ring stain at right (pushed lightly so text never fights it)
-  ac.strokeStyle = 'rgba(72, 46, 22, 0.12)';
-  ac.lineWidth = 8;
-  ac.beginPath(); ac.arc(W * 0.82, H * 0.34, 62, 0, Math.PI * 2); ac.stroke();
-
-  // Subtle ruled ledger lines (no title header!)
-  ac.strokeStyle = 'rgba(122, 32, 24, 0.24)';
+  // Clean ruled ledger lines (no distracting ring stain or title header!)
+  ac.strokeStyle = 'rgba(122, 32, 24, 0.22)';
   ac.lineWidth = 2.6;
-  ac.beginPath(); ac.moveTo(64, 118); ac.lineTo(W - 64, 118); ac.stroke();
-  ac.strokeStyle = 'rgba(72, 50, 28, 0.20)';
+  ac.beginPath(); ac.moveTo(64, 108); ac.lineTo(W - 64, 108); ac.stroke();
+  ac.strokeStyle = 'rgba(72, 50, 28, 0.18)';
   ac.lineWidth = 2.0;
-  for (let y = 240; y < H - 80; y += 102) {
+  for (let y = 236; y < H - 72; y += 110) {
     ac.beginPath(); ac.moveTo(64, y); ac.lineTo(W - 64, y); ac.stroke();
   }
 
-  // High-contrast dark iron-gall handwriting centered cleanly on the slip
-  ac.fillStyle = '#160e07';
-  ac.font = 'italic 700 80px "Cormorant Garamond", Georgia, serif';
-  ac.fillText('Beware the', 76, 224);
-  ac.fillText('unobserved cache.', 76, 326);
-  ac.fillText('Measure p99 first.', 76, 428);
+  // Crisp, high-contrast dark iron-gall handwriting sized for effortless legibility on desktop & laptop!
+  ac.fillStyle = '#120b05';
+  ac.font = 'italic 700 88px "Cormorant Garamond", Georgia, serif';
+  ac.fillText('Beware the', 68, 222);
+  ac.fillText('unobserved cache.', 68, 332);
+  ac.fillText('Measure p99 first.', 68, 442);
 
-  // Crisp crimson underline beneath "p99"
+  // Crisp crimson underline beneath "p99 first"
   ac.strokeStyle = '#8b1f18';
-  ac.lineWidth = 5.2;
+  ac.lineWidth = 5.5;
   ac.beginPath();
-  ac.moveTo(340, 446);
-  ac.quadraticCurveTo(462, 454, 594, 444);
+  ac.moveTo(356, 460);
+  ac.quadraticCurveTo(494, 468, 634, 458);
   ac.stroke();
 
-  ac.fillStyle = 'rgba(42, 28, 14, 0.80)';
-  ac.font = 'italic 600 42px "Cormorant Garamond", Georgia, serif';
-  ac.fillText('— K.G.', W - 208, H - 72);
+  ac.fillStyle = 'rgba(36, 22, 10, 0.86)';
+  ac.font = 'italic 700 46px "Cormorant Garamond", Georgia, serif';
+  ac.fillText('— K.G.', W - 210, H - 64);
 
   return {
     map: toTex(alb, renderer, true),
@@ -1440,9 +1435,9 @@ export function create3DDeskClutter(renderer) {
     coinC.scale.setScalar(s);
     coinC.position.set(toWX(-142), toWY(sheetH * 0.315), 0.022);
 
-    // Larger, sharper corner-curled deckled memo slip with brass wire clip
-    slipGrp.scale.setScalar(s * 1.02);
-    slipGrp.position.set(toWX(-102), toWY(sheetH * 0.81), 0.0);
+    // Larger, razor-sharp corner-curled deckled memo slip with brass wire clip
+    slipGrp.scale.setScalar(s * 1.16);
+    slipGrp.position.set(toWX(-106), toWY(sheetH * 0.81), 0.0);
 
     // Right desk margin props (clear of the right-hand chapter spine!)
     monocle.scale.setScalar(s * 0.88);

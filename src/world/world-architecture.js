@@ -1278,7 +1278,8 @@ export function buildWorldArchitecture(renderer, disposables) {
     vaultGlowMat.opacity = clamp((vaultOpen - 0.04) * 0.72, 0, 0.58) * (0.9 + Math.sin(timeSec * 4.5) * 0.10);
 
     // 3. Underground Archive Vault + Unified Sculpted 3D Swinging Bookcase Doors!
-    archiveGrp.visible = camPos.y < -6.0;
+    // Cull Archive behind the wall once deeply inside the Parlor to cut draw calls & boost Mirror FPS!
+    archiveGrp.visible = camPos.y < -6.0 && camPos.z > -24.2;
     const swingAngle = bookcaseOpen * 1.66;
     secretDoorL.rotation.y = swingAngle;
     secretDoorR.rotation.y = -swingAngle;

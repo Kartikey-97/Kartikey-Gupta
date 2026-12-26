@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { CONTACT_LINKS, PROFILE } from '@/content/profile';
+import { CONTACT_LINKS, PROFILE, RECORD_ITEMS } from '@/content/profile';
 import { QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { STACK_PILLARS } from '@/content/stack';
@@ -53,7 +53,9 @@ export function WorldExperience() {
   const [mirrorText, setMirrorText] = useState(
     "Ask what you wish to know about Kartikey's projects, stack, or background."
   );
-  const [mirrorTone, setMirrorTone] = useState<'normal' | 'lore' | 'adam' | 'golden'>('normal');
+  const [mirrorTone, setMirrorTone] = useState<'normal' | 'lore' | 'adam' | 'golden' | 'divining'>('normal');
+  const [mirrorPending, setMirrorPending] = useState(false);
+  const [mobileBannerDismissed, setMobileBannerDismissed] = useState(false);
   const [mirrorShift, setMirrorShift] = useState<'none' | 'adam' | 'amon'>('none');
   const [adamHush, setAdamHush] = useState(false);
   const [parlorHeading, setParlorHeading] = useState('Get in touch');
@@ -110,13 +112,14 @@ export function WorldExperience() {
         onOpenProject: (idx: number) => setModalIdx(idx),
         onMirrorReply: (
           reply: string,
-          tone: 'normal' | 'lore' | 'adam' | 'golden',
+          tone: 'normal' | 'lore' | 'adam' | 'golden' | 'divining',
           shift: 'none' | 'adam' | 'amon' = 'none'
         ) => {
           setMirrorText(reply);
           setMirrorTone(tone);
           setMirrorShift(shift);
         },
+        onMirrorPending: (pending: boolean) => setMirrorPending(pending),
         onMirrorEffect: (fx: 'adam_2' | 'adam_3' | 'clear_shift') => {
           if (fx === 'clear_shift') {
             setMirrorShift('none');
@@ -173,11 +176,21 @@ export function WorldExperience() {
   useEffect(() => {
     document.body.classList.toggle('dossier-open', modalIdx >= 0);
     const onKey = (e: KeyboardEvent) => {
-      if (modalIdx < 0) return;
-      if (e.key === 'Escape') setModalIdx(-1);
-      if (e.key === 'ArrowLeft')
-        setModalIdx((i) => (i - 1 + PROJECT_ARTIFACTS.length) % PROJECT_ARTIFACTS.length);
-      if (e.key === 'ArrowRight') setModalIdx((i) => (i + 1) % PROJECT_ARTIFACTS.length);
+      if (modalIdx >= 0) {
+        if (e.key === 'Escape') setModalIdx(-1);
+        if (e.key === 'ArrowLeft')
+          setModalIdx((i) => (i - 1 + PROJECT_ARTIFACTS.length) % PROJECT_ARTIFACTS.length);
+        if (e.key === 'ArrowRight') setModalIdx((i) => (i + 1) % PROJECT_ARTIFACTS.length);
+        return;
+      }
+      // Keyboard chapter shortcuts 1..5 when not typing in an input/textarea
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const num = Number(e.key);
+      if (num >= 1 && num <= STATIONS.length) {
+        soundscape.playBrassClick();
+        ctrlRef.current?.jumpToStation(STATIONS[num - 1].id);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -230,6 +243,26 @@ export function WorldExperience() {
 
       {/* Volumetric billowing Gray Fog preloader that parts cleanly outward once Act 0 is ready */}
       <FogCurtain label="Entering the World" ready={ready} />
+
+      {/* Mobile-only graceful guidance banner (hidden on desktop >= 769px via CSS) */}
+      {!mobileBannerDismissed ? (
+        <div className="world-mobile-banner" role="region" aria-label="Mobile experience notice">
+          <span>3D World is crafted for desktop.</span>
+          <div className="world-mobile-actions">
+            <Link href="/" className="world-mobile-classic">
+              Open Classic ↗
+            </Link>
+            <button
+              type="button"
+              className="world-mobile-close"
+              aria-label="Dismiss notice"
+              onClick={() => setMobileBannerDismissed(true)}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Floating Navigation Bar — hidden on Monumental Act 0 Hero just like Classic /, fades in on scroll! */}
       <nav className={`portfolio-nav world-nav${worldU > 0.055 ? ' visible' : ''}`} aria-label="3D World navigation">
@@ -433,6 +466,16 @@ export function WorldExperience() {
             {PROFILE.availability}
           </div>
 
+          <div className="hud-field-record" aria-label="Experience and credentials">
+            {RECORD_ITEMS.map((rec) => (
+              <div key={rec.id} className="hud-rec-cell">
+                <span className="hud-rec-tag">{rec.tag}</span>
+                <strong className="hud-rec-title">{rec.title}</strong>
+                <span className="hud-rec-meta">{rec.meta}</span>
+              </div>
+            ))}
+          </div>
+
           <div className="hud-contact-list">
             {CONTACT_LINKS.map((link) =>
               link.copyable ? (
@@ -502,7 +545,7 @@ export function WorldExperience() {
               type="text"
               className={inputHijackGlow ? 'author-hijack' : ''}
               value={question}
-              disabled={inputLocked}
+              disabled={inputLocked || mirrorPending}
               maxLength={240}
               onChange={(e) => {
                 let v = e.target.value;
@@ -516,8 +559,8 @@ export function WorldExperience() {
               placeholder="Ask the mirror about Kartikey..."
               aria-label="Ask the mirror a question"
             />
-            <button ref={mirrorSubmitRef} type="submit" disabled={inputLocked}>
-              Ask
+            <button ref={mirrorSubmitRef} type="submit" disabled={inputLocked || mirrorPending}>
+              {mirrorPending ? '…' : 'Ask'}
             </button>
           </form>
         </div>
@@ -618,6 +661,10 @@ export function WorldExperience() {
                   </div>
                 </div>
 
+                {activeProject.impactMetric ? (
+                  <div className="dossier-metric-strip">{activeProject.impactMetric}</div>
+                ) : null}
+
                 <div className="ink-rule" />
 
                 <section className="exhibit-section" aria-label="Artifact Visual Exhibit">
@@ -675,7 +722,7 @@ export function WorldExperience() {
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {l.label} ↗
+                        {l.label}
                       </a>
                     ))}
                   </div>

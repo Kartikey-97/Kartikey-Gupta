@@ -572,6 +572,12 @@ export function mountContactEngine(sectionEl) {
     const nowMs = Date.now();
     if (MIRROR_API_ENDPOINT && (nowMs - lastApiCallAt) >= 2000) {
       lastApiCallAt = nowMs;
+      mirrorInput.disabled = true;
+      mirrorSubmit.disabled = true;
+      mirrorSubmit.textContent = '…';
+      mirrorReplyEl.classList.remove('golden', 'adam');
+      mirrorReplyEl.classList.add('lore', 'divining');
+      mirrorReplyEl.textContent = 'The mercury clouds…';
       try {
         const res = await fetch(MIRROR_API_ENDPOINT, {
           method: 'POST',
@@ -581,10 +587,19 @@ export function mountContactEngine(sectionEl) {
         if (res.ok) {
           const data = await res.json();
           sessionApiCache.set(cacheKey, data);
+          mirrorReplyEl.classList.remove('divining');
+          mirrorInput.disabled = false;
+          mirrorSubmit.disabled = false;
+          mirrorSubmit.textContent = 'Ask';
           showReply(data);
           return;
         }
-      } catch { /* seamless fallback to frozen local RAG */ }
+      } catch { /* seamless fallback to frozen local RAG */ } finally {
+        mirrorReplyEl.classList.remove('divining');
+        mirrorInput.disabled = false;
+        mirrorSubmit.disabled = false;
+        mirrorSubmit.textContent = 'Ask';
+      }
     }
 
     const localRagRes = evaluateLocalRAG(cleaned);

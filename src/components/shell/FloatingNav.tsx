@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { NAV_ITEMS, PROFILE } from '@/content/profile';
 import { soundscape } from '@/engine/shared/soundscape';
 import { subscribeScroll } from '@/engine/shared/scroll-coordinator';
@@ -54,6 +55,15 @@ export function FloatingNav() {
       ))}
 
       <span className="portfolio-nav-sep" aria-hidden="true" />
+
+      <Link
+        href="/world"
+        className="nav-world"
+        onClick={() => soundscape.playBrassClick()}
+        title="Enter continuous 3D Estate World"
+      >
+        3D World ↗
+      </Link>
 
       <a
         href={PROFILE.resumeUrl}

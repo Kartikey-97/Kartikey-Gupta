@@ -52,7 +52,6 @@ export function AboutSection() {
 
                 <div className="diary-folio-bar">
                   <span id="folioDateCode">FOLIO ENTRY · LIVE</span>
-                  <span>DESK LEDGER · IRON-GALL INK</span>
                 </div>
 
                 <div className="diary-grid">

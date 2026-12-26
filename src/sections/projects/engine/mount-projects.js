@@ -71,6 +71,7 @@ export function mountProjectsEngine(sectionEl) {
     code: document.getElementById('dossierCode'),
     title: document.getElementById('dossierTitle'),
     subtitle: document.getElementById('dossierSubtitle'),
+    metric: document.getElementById('dossierMetric'),
     stamp: document.getElementById('dossierStamp'),
     problem: document.getElementById('dossierProblem'),
     arch: document.getElementById('dossierArch'),
@@ -287,6 +288,10 @@ export function mountProjectsEngine(sectionEl) {
     fields.code.textContent = `${item.tab} · ${item.code}`;
     fields.title.textContent = item.title;
     fields.subtitle.textContent = item.subtitle;
+    if (fields.metric) {
+      fields.metric.textContent = item.impactMetric || '';
+      fields.metric.style.display = item.impactMetric ? '' : 'none';
+    }
     fields.stamp.innerHTML = `${item.gradeFull}<small>RECORDED ${item.year}</small>`;
     fields.problem.textContent = item.problem;
     fields.arch.textContent = item.architecture;

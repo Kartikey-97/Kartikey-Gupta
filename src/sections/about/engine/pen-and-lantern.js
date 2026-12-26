@@ -312,11 +312,17 @@ function create3DDeskLantern() {
   capRim.castShadow = true;
   group.add(capRim);
 
-  // Curved brass handle bail folded naturally to one side of the crown
-  const bailGeo = new THREE.TorusGeometry(0.46, 0.024, 10, 28, Math.PI);
+  // Properly anchored curved brass carry bail pivoting cleanly out of twin brass lugs on the octagonal cap rim!
+  [-1, 1].forEach((side) => {
+    const lug = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), agedBrassMat);
+    lug.position.set(side * 0.485, 0, 1.59);
+    group.add(lug);
+  });
+  const bailGeo = new THREE.TorusGeometry(0.49, 0.022, 10, 28, Math.PI);
   const bail = new THREE.Mesh(bailGeo, agedBrassMat);
-  bail.position.set(0, 0.0, 2.02);
-  bail.rotation.set(0.75, 0.0, -0.35);
+  bail.position.set(0, 0, 1.59);
+  // Folded cleanly back at 52° around the X axis so BOTH ends stay physically locked inside the twin cap lugs!
+  bail.rotation.set(0.92, 0, 0);
   bail.castShadow = true;
   group.add(bail);
 

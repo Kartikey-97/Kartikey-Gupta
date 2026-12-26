@@ -176,15 +176,62 @@ export function buildDeskStation(renderer, disposables) {
 
   const paperGeo = new THREE.PlaneGeometry(SHEET_W, SHEET_H);
   paperGeo.rotateX(-Math.PI / 2);
-  const paperMesh = new THREE.Mesh(paperGeo, new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.90, metalness: 0.02 }));
+  const paperMesh = new THREE.Mesh(paperGeo, new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.92, metalness: 0.02 }));
   paperMesh.position.set(0, 0.044, 0);
   paperMesh.userData.station = 'desk';
   root.add(paperMesh);
 
-  // 3D Escaping Ink Letters Group for the Black Emperor Easter Egg!
+  // Soft deep drop shadow grounding the parchment sheets & brass lantern heavily onto the leather blotter!
+  const sheetShadowCv = makeCanvas(512, 320);
+  {
+    const sc = sheetShadowCv.getContext('2d');
+    sc.clearRect(0, 0, 512, 320);
+    sc.shadowColor = 'rgba(0, 0, 0, 0.88)';
+    sc.shadowBlur = 32;
+    sc.shadowOffsetX = 4;
+    sc.shadowOffsetY = 8;
+    sc.fillStyle = 'rgba(0, 0, 0, 0.78)';
+    sc.fillRect(46, 36, 420, 248);
+  }
+  const sheetShadowTex = new THREE.CanvasTexture(sheetShadowCv);
+  const sheetShadowMat = new THREE.MeshBasicMaterial({ map: sheetShadowTex, transparent: true, opacity: 0.90, depthWrite: false });
+  const sheetShadowGeo = new THREE.PlaneGeometry(SHEET_W * 1.18, SHEET_H * 1.22);
+  sheetShadowGeo.rotateX(-Math.PI / 2);
+  const sheetShadowMesh = new THREE.Mesh(sheetShadowGeo, sheetShadowMat);
+  sheetShadowMesh.position.set(0.08, 0.0365, 0.08);
+  root.add(sheetShadowMesh);
+
+  // Feathered radial shadow disc reusable for lantern base + floating lifted ink letters + pen shadow!
+  const aoDiscCv = makeCanvas(128, 128);
+  {
+    const ac = aoDiscCv.getContext('2d');
+    const g = ac.createRadialGradient(64, 64, 8, 64, 64, 60);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.82)');
+    g.addColorStop(0.5, 'rgba(0, 0, 0, 0.42)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ac.fillStyle = g;
+    ac.fillRect(0, 0, 128, 128);
+  }
+  const aoDiscTex = new THREE.CanvasTexture(aoDiscCv);
+  const aoDiscGeo = new THREE.PlaneGeometry(1, 1);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const lanternShadowMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, opacity: 0.82, depthWrite: false });
+  const lanternShadowMesh = new THREE.Mesh(aoDiscGeo, lanternShadowMat);
+  lanternShadowMesh.scale.set(1.95, 1, 1.95);
+  lanternShadowMesh.position.set(-SHEET_W * 0.555 + 0.06, 0.0375, -SHEET_H * 0.28 + 0.06);
+  root.add(lanternShadowMesh);
+
+  const penShadowMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, opacity: 0.36, depthWrite: false });
+  const penShadowMesh = new THREE.Mesh(aoDiscGeo, penShadowMat);
+  penShadowMesh.scale.set(0.55, 1, 0.32);
+  penShadowMesh.position.set(2.5, 0.0455, -1.2);
+  root.add(penShadowMesh);
+  disposables.push(sheetShadowTex, sheetShadowMat, sheetShadowGeo, aoDiscTex, aoDiscGeo, lanternShadowMat, penShadowMat);
+
+  // Classic-Grade 3D Escaping Ink Letters Group (peels REAL letters directly off the written diary sentences!)
   const escapingGroup = new THREE.Group();
   root.add(escapingGroup);
-  const sharedLetterGeo = new THREE.PlaneGeometry(0.28, 0.28);
+  const sharedLetterGeo = new THREE.PlaneGeometry(1, 1);
   sharedLetterGeo.rotateX(-Math.PI / 2);
   let activeEscapers = [];
   let emperorHover = false;
@@ -193,162 +240,449 @@ export function buildDeskStation(renderer, disposables) {
   let lastDiaryProg = 0;
   disposables.push(sharedLetterGeo);
 
-  function spawnEscapingLetters(nowSec) {
-    activeEscapers.forEach((e) => { escapingGroup.remove(e.mesh); e.mat.dispose(); e.tex.dispose(); });
+  function clearEscapingLetters() {
+    for (const e of activeEscapers) {
+      escapingGroup.remove(e.group);
+      escapingGroup.remove(e.shadow);
+      e.mat.dispose();
+      e.shadowMat.dispose();
+      e.tex.dispose();
+    }
     activeEscapers = [];
-    const chars = ['D', 'i', 's', 't', 'o', 'r', 't', 'B', 'l', 'a', 'c', 'k', 'L', 'a', 'w'];
-    for (let i = 0; i < 14; i++) {
-      const ch = chars[i % chars.length];
-      const cv = makeCanvas(96, 96);
+  }
+
+  function spawnEscapingLetters(nowSec) {
+    clearEscapingLetters();
+    // Collect ALL currently written, non-space real glyphs on the parchment & Fisher-Yates shuffle randomly!
+    const curU = clamp(lastDiaryProg, 0, 1) * totalTimelineUnits;
+    const pool = [];
+    for (let i = 0; i < glyphList.length; i++) {
+      const g = glyphList[i];
+      if (!g.isSpace && g.t1 > 0 && curU >= g.t1 && /[A-Za-z0-9]/.test(g.ch)) pool.push(i);
+    }
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    const count = Math.min(22, pool.length);
+    const picked = pool.slice(0, count);
+
+    picked.forEach((glyphIdx, i) => {
+      const info = glyphList[glyphIdx];
+      const cv = makeCanvas(128, 128);
       const c = cv.getContext('2d');
-      c.clearRect(0, 0, 96, 96);
-      c.font = '600 58px "Charm", "Cormorant Garamond", Georgia, serif';
+      c.clearRect(0, 0, 128, 128);
+      c.font = `${info.weight} 72px "Charm", "Cormorant Garamond", Georgia, serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = '#120d0a';
-      c.fillText(ch, 48, 50);
+      c.fillStyle = '#140e0a';
+      c.fillText(info.ch, 64, 66);
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+
       const mat = new THREE.MeshStandardMaterial({
-        map: tex, alphaTest: 0.28, roughness: 0.3, metalness: 0.2,
-        emissive: new THREE.Color(0x2856c8), emissiveIntensity: 0.45,
-        side: THREE.DoubleSide, transparent: true,
+        map: tex,
+        alphaTest: 0.30,
+        roughness: 0.28,
+        metalness: 0.22,
+        emissive: new THREE.Color(0x16327a),
+        emissiveIntensity: 0.32,
+        side: THREE.DoubleSide,
+        transparent: true,
       });
-      const mesh = new THREE.Mesh(sharedLetterGeo, mat);
-      const bx = -2.4 + (i % 7) * 0.68 + ((i * 19) % 10 - 5) * 0.04;
-      const bz = -1.15 + Math.floor(i / 7) * 1.15 + ((i * 13) % 10 - 5) * 0.06;
-      mesh.position.set(bx, 0.06, bz);
-      escapingGroup.add(mesh);
+
+      // Stack 3 micro-offset slices so every lifted ink glyph has real physical 3D thickness as it tumbles!
+      const grp = new THREE.Group();
+      for (let s = 0; s < 3; s++) {
+        const m = new THREE.Mesh(sharedLetterGeo, mat);
+        m.position.y = s * 0.012;
+        grp.add(m);
+      }
+      const worldPerPx = SHEET_H / PH;
+      const planeSize = (128 / 72) * info.fontSize * worldPerPx * 1.12;
+      grp.scale.setScalar(planeSize);
+
+      const px = info.x + info.w * 0.5;
+      const py = info.y - info.h * 0.32;
+      const bx = (px / PW - 0.5) * SHEET_W;
+      const bz = (py / PH - 0.5) * SHEET_H;
+      grp.position.set(bx, 0.055, bz);
+      grp.visible = false;
+      escapingGroup.add(grp);
+
+      const shadowMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, opacity: 0, depthWrite: false });
+      const shadow = new THREE.Mesh(aoDiscGeo, shadowMat);
+      shadow.position.set(bx, 0.0465, bz);
+      shadow.scale.setScalar(planeSize * 0.65);
+      escapingGroup.add(shadow);
+
       activeEscapers.push({
-        mesh, mat, tex, bx, bz,
-        startSec: nowSec + i * 0.045,
-        dur: 2.85,
-        dx: (Math.sin(i * 2.3) * 0.85),
-        dz: (Math.cos(i * 1.7) * 0.72),
-        peakY: 0.65 + (i % 4) * 0.24,
-        rotY: (i % 2 ? 1 : -1) * (1.2 + (i % 3) * 0.5),
-        tiltX: (i % 2 ? 0.65 : -0.55),
+        glyphIdx,
+        group: grp,
+        shadow,
+        mat,
+        shadowMat,
+        tex,
+        bx,
+        bz,
+        planeSize,
+        startSec: nowSec + i * 0.046,
+        dur: 2.55 + Math.random() * 0.48,
+        dx: (Math.random() - 0.42) * 0.95,
+        dz: (Math.random() - 0.55) * 0.72,
+        peakY: 1.55 + Math.random() * 1.35,
+        rotX: (Math.random() - 0.5) * 2.2,
+        rotY: (Math.random() - 0.5) * 2.8,
+        rotZ: (Math.random() - 0.5) * 1.6,
+        phase: Math.random() * Math.PI * 2,
+        airborne: false,
       });
-    }
+    });
   }
 
   const underGeo = new THREE.PlaneGeometry(SHEET_W, SHEET_H);
   underGeo.rotateX(-Math.PI / 2);
-  const underMesh = new THREE.Mesh(underGeo, new THREE.MeshStandardMaterial({ color: 0xae9c7e, roughness: 0.96 }));
-  underMesh.position.set(0.07, 0.038, 0.05);
-  underMesh.rotation.y = -0.016;
+  const underMesh = new THREE.Mesh(underGeo, new THREE.MeshStandardMaterial({ color: 0xaa9675, roughness: 0.96 }));
+  underMesh.position.set(0.09, 0.039, 0.06);
+  underMesh.rotation.y = -0.018;
   root.add(underMesh);
   disposables.push(paperGeo, paperMesh.material, underGeo, underMesh.material);
 
   const liveDate = buildLiveDiaryDate(new Date());
   let paperBgImg = null;
   let baseDirty = true;
-  let lineLayout = [];
-  let totalSpanPx = 1;
+  let glyphList = [];
+  let sigGlyphs = [];
+  let segments = [];
+  let totalTimelineUnits = 1;
   let sigInfo = { x0: 760, x1: 1030, y: PH - 84, text: '— Kartikey' };
   let lastBucket = -1;
   let lastUploadMs = 0;
 
-  // Rebuild both static aged paper (baseCv) AND pre-baked crisp calligraphy (inkCv) ONCE!
+  // Pre-baked soft capillary sepia ink-bleed sprite (20x faster than allocating radial gradients per letter!)
+  const bleedSprite = makeCanvas(48, 48);
+  {
+    const bc = bleedSprite.getContext('2d');
+    const bg = bc.createRadialGradient(24, 24, 1, 24, 24, 24);
+    bg.addColorStop(0.00, 'rgba(26, 16, 8, 1)');
+    bg.addColorStop(0.48, 'rgba(42, 26, 14, 0.56)');
+    bg.addColorStop(1.00, 'rgba(62, 42, 22, 0)');
+    bc.fillStyle = bg;
+    bc.fillRect(0, 0, 48, 48);
+  }
+
+  // Exact paper-canvas pixel center of our 3D cut-glass inkwell open ink pool (world x=+3.687, y_pool=0.525, z=-2.200)
+  const INKWELL_PX = { x: 1513.2, y: 35.4 };
+
+  // Rebuild static aged paper (baseCv), exact per-letter glyph geometry table, AND Classic-grade calligraphic timeline!
   function rebuildPaperAndInk() {
     if (paperBgImg && paperBgImg.complete) {
       drawCleanCropped(bctx, paperBgImg, PW, PH, 0.07);
     } else {
-      bctx.fillStyle = '#d4c5a8';
+      bctx.fillStyle = '#cfc0a3';
       bctx.fillRect(0, 0, PW, PH);
     }
-    const vig = bctx.createRadialGradient(PW * 0.42, PH * 0.42, 120, PW * 0.5, PH * 0.5, PW * 0.64);
-    vig.addColorStop(0, 'rgba(255,248,232,0.14)');
-    vig.addColorStop(1, 'rgba(24,15,8,0.34)');
+
+    // 1. Rich aged parchment radial patina + warm cotton-rag mottling (matches Classic .diary-sheet!)
+    const vig = bctx.createRadialGradient(PW * 0.44, PH * 0.38, 100, PW * 0.5, PH * 0.5, PW * 0.64);
+    vig.addColorStop(0.00, 'rgba(255, 248, 232, 0.16)');
+    vig.addColorStop(0.58, 'rgba(44, 32, 18, 0.14)');
+    vig.addColorStop(1.00, 'rgba(18, 12, 6, 0.48)');
     bctx.fillStyle = vig;
     bctx.fillRect(0, 0, PW, PH);
 
-    // Ruled ledger lines
-    bctx.strokeStyle = 'rgba(72, 52, 28, 0.14)';
-    bctx.lineWidth = 1.4;
-    for (let y = 156; y < PH - 54; y += 48) {
-      bctx.beginPath(); bctx.moveTo(84, y); bctx.lineTo(PW - 74, y); bctx.stroke();
+    // Subtle organic tea/age corner foxing patina (clean, zero artificial circles or random dots!)
+    const stainSpots = [
+      [148, 860, 140, 0.12], [1395, 152, 125, 0.11], [1420, 880, 150, 0.14], [96, 120, 120, 0.12],
+    ];
+    for (const [sx, sy, sr, sa] of stainSpots) {
+      const sg = bctx.createRadialGradient(sx, sy, sr * 0.1, sx, sy, sr);
+      sg.addColorStop(0, `rgba(68, 44, 20, ${sa})`);
+      sg.addColorStop(0.6, `rgba(82, 54, 24, ${(sa * 0.45).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(68, 44, 20, 0)');
+      bctx.fillStyle = sg;
+      bctx.beginPath(); bctx.arc(sx, sy, sr, 0, Math.PI * 2); bctx.fill();
     }
-    bctx.strokeStyle = 'rgba(58,42,24,0.30)';
+
+    // Authentic Victorian horizontal center fold crease (dark fold shadow + bright paper ridge!)
+    const fold = bctx.createLinearGradient(0, PH * 0.476, 0, PH * 0.522);
+    fold.addColorStop(0.00, 'rgba(0,0,0,0)');
+    fold.addColorStop(0.36, 'rgba(28, 19, 10, 0.14)');
+    fold.addColorStop(0.52, 'rgba(255, 249, 234, 0.22)');
+    fold.addColorStop(1.00, 'rgba(0,0,0,0)');
+    bctx.fillStyle = fold;
+    bctx.fillRect(0, PH * 0.476, PW, PH * 0.046);
+
+    // Soft warm candlelight bloom from the upper-left brass lantern onto the cotton paper!
+    const lampWash = bctx.createRadialGradient(PW * 0.04, PH * 0.14, 16, PW * 0.08, PH * 0.18, PW * 0.42);
+    lampWash.addColorStop(0.00, 'rgba(255, 224, 152, 0.24)');
+    lampWash.addColorStop(0.45, 'rgba(242, 178, 86, 0.09)');
+    lampWash.addColorStop(1.00, 'rgba(242, 178, 86, 0)');
+    bctx.fillStyle = lampWash;
+    bctx.fillRect(0, 0, PW, PH);
+
+    // Ruled ledger lines + double antique hairline inset border (clean — NO "DESK LEDGER" or circle!)
+    bctx.strokeStyle = 'rgba(72, 52, 28, 0.11)';
+    bctx.lineWidth = 1.3;
+    for (let y = 156; y < PH - 54; y += 44) {
+      bctx.beginPath(); bctx.moveTo(76, y); bctx.lineTo(PW - 72, y); bctx.stroke();
+    }
+    bctx.strokeStyle = 'rgba(58, 42, 24, 0.34)';
     bctx.lineWidth = 1.8;
-    bctx.strokeRect(32, 32, PW - 64, PH - 64);
-    bctx.strokeStyle = 'rgba(123,38,30,0.28)';
-    bctx.beginPath(); bctx.moveTo(1096, 140); bctx.lineTo(1096, PH - 60); bctx.stroke();
+    bctx.strokeRect(26, 26, PW - 52, PH - 52);
+    bctx.strokeStyle = 'rgba(58, 42, 24, 0.16)';
+    bctx.lineWidth = 1.2;
+    bctx.strokeRect(36, 36, PW - 72, PH - 72);
+    bctx.strokeStyle = 'rgba(123, 38, 30, 0.22)';
+    bctx.beginPath(); bctx.moveTo(1096, 136); bctx.lineTo(1096, PH - 54); bctx.stroke();
 
-    bctx.font = '500 18px "JetBrains Mono", monospace';
-    bctx.fillStyle = 'rgba(74, 56, 36, 0.72)';
+    bctx.font = '500 17px "JetBrains Mono", monospace';
+    bctx.fillStyle = 'rgba(74, 56, 36, 0.66)';
     bctx.textAlign = 'left';
-    bctx.fillText(liveDate.folioStamp, 240, 102);
-    bctx.textAlign = 'right';
-    bctx.fillText('DESK LEDGER · IRON-GALL INK', PW - 180, 102);
-    bctx.strokeStyle = 'rgba(58,42,24,0.32)';
-    bctx.beginPath(); bctx.moveTo(84, 124); bctx.lineTo(PW - 84, 124); bctx.stroke();
+    bctx.fillText(liveDate.folioStamp, 112, 98);
+    bctx.strokeStyle = 'rgba(58, 42, 24, 0.30)';
+    bctx.beginPath(); bctx.moveTo(76, 120); bctx.lineTo(PW - 76, 120); bctx.stroke();
 
-    // Bake complete calligraphy onto transparent inkCv & measure exact per-line pixel spans
+    // Measure EVERY SINGLE CHARACTER with exact cursive advance, stroke box, and organic fountain-pen capillary bleed!
     ictx.clearRect(0, 0, PW, PH);
     ictx.textAlign = 'left';
     ictx.textBaseline = 'alphabetic';
 
     const allBlocks = [
-      { text: liveDate.handwritten, isDate: true },
-      ...DIARY_PARAGRAPHS.map((p) => ({ text: p, isDate: false })),
+      { text: liveDate.handwritten, isDate: true, paraIdx: 0 },
+      ...DIARY_PARAGRAPHS.map((p, idx) => ({ text: p, isDate: false, paraIdx: idx + 1 })),
     ];
 
-    lineLayout = [];
+    glyphList = [];
     const LEFT_X = 112;
     const MAX_LINE_W = 940;
     let cy = 192;
-    let cumSpan = 0;
+    let seed = 7919;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
 
     for (const blk of allBlocks) {
-      const fontSpec = blk.isDate ? '700 46px "Charm", Georgia, serif' : '400 32px "Charm", Georgia, serif';
+      const fontSize = blk.isDate ? 46 : 32;
+      const weight = blk.isDate ? 700 : 400;
+      const fontSpec = `${weight} ${fontSize}px "Charm", Georgia, serif`;
       const lineStep = blk.isDate ? 54 : 43;
       ictx.font = fontSpec;
-      ictx.fillStyle = '#1d140c';
       const wrapped = wrapText(ictx, blk.text, MAX_LINE_W);
       for (const ln of wrapped) {
-        const w = Math.max(12, ictx.measureText(ln).width);
-        ictx.fillText(ln, LEFT_X, cy);
-        const yTop = cy - (blk.isDate ? 42 : 31);
-        const yBot = cy + (blk.isDate ? 18 : 15);
-        lineLayout.push({
-          text: ln,
-          x0: LEFT_X,
-          x1: LEFT_X + w,
-          w,
-          y: cy,
-          yTop,
-          yBot,
-          spanStart: cumSpan,
-          spanEnd: cumSpan + w,
-          isDate: blk.isDate,
-        });
-        cumSpan += w;
+        let prevX = 0;
+        for (let ci = 0; ci < ln.length; ci++) {
+          const ch = ln[ci];
+          const nextX = ictx.measureText(ln.slice(0, ci + 1)).width;
+          const cw = Math.max(4, nextX - prevX);
+          const isSpace = ch === ' ';
+          const rBleed = nextRand();
+          // Authentic fountain-pen capillary ink bleed on ~17% of characters (heavier on pauses, punctuation & capitals!)
+          const heavyChar = !isSpace && (/[A-Z.,—:;?!]/.test(ch) || ci === 0);
+          const hasBleed = !isSpace && (heavyChar ? rBleed < 0.30 : rBleed < 0.14);
+          const gx = LEFT_X + prevX;
+          glyphList.push({
+            ch,
+            isSpace,
+            isDate: blk.isDate,
+            paraIdx: blk.paraIdx,
+            x: gx,
+            y: cy,
+            w: cw,
+            h: fontSize,
+            fontSize,
+            weight,
+            fontSpec,
+            stroke: getStrokeForChar(ch),
+            // Pre-computed stroke bounding box matching sampleGlyphStroke(rec, t)
+            strokeRec: {
+              stroke: getStrokeForChar(ch),
+              x: gx,
+              y: cy - fontSize * 0.78,
+              w: cw,
+              h: fontSize * 0.92,
+            },
+            t0: 0,
+            t1: 0,
+            bleed: hasBleed
+              ? {
+                  rx: cw * (0.58 + nextRand() * 0.42),
+                  ry: fontSize * (0.24 + nextRand() * 0.16),
+                  rot: (nextRand() - 0.5) * 0.55,
+                  ox: (nextRand() - 0.5) * 4,
+                  oy: -fontSize * (0.14 + nextRand() * 0.16),
+                  alpha: 0.22 + nextRand() * 0.18,
+                }
+              : null,
+          });
+          prevX = nextX;
+        }
         cy += lineStep;
       }
       cy += blk.isDate ? 16 : 18;
     }
 
-    // Dynamically place "— Kartikey" CLEANLY BELOW the final measured line (guaranteed ZERO collision in Safari!)
-    const lastLineY = lineLayout.length ? lineLayout[lineLayout.length - 1].y : PH - 140;
+    // Dynamically measure every character of "— Kartikey" cleanly below the final written line!
+    const lastLineY = glyphList.length ? glyphList[glyphList.length - 1].y : PH - 140;
     const sigY = clamp(lastLineY + 62, 680, PH - 56);
-    ictx.font = 'italic 700 54px "Charm", Georgia, serif';
-    ictx.fillStyle = '#181009';
+    const sigFont = 'italic 700 54px "Charm", Georgia, serif';
+    ictx.font = sigFont;
     const sigText = '— Kartikey';
     const sigW = ictx.measureText(sigText).width;
     const sigX0 = Math.min(1044 - sigW, 748);
-    ictx.fillText(sigText, sigX0, sigY);
-    sigInfo = {
-      text: sigText,
-      x0: sigX0,
-      x1: sigX0 + sigW,
-      w: sigW,
-      y: sigY,
-      yTop: sigY - 50,
-      yBot: sigY + 22,
+    sigInfo = { text: sigText, x0: sigX0, x1: sigX0 + sigW, w: sigW, y: sigY };
+    sigGlyphs = [];
+    let sPrev = 0;
+    for (let ci = 0; ci < sigText.length; ci++) {
+      const ch = sigText[ci];
+      const sNext = ictx.measureText(sigText.slice(0, ci + 1)).width;
+      const cw = Math.max(6, sNext - sPrev);
+      const sx = sigX0 + sPrev;
+      sigGlyphs.push({
+        ch,
+        isSpace: ch === ' ',
+        x: sx,
+        y: sigY,
+        w: cw,
+        h: 54,
+        fontSpec: sigFont,
+        stroke: getStrokeForChar(ch),
+        strokeRec: {
+          stroke: getStrokeForChar(ch),
+          x: sx,
+          y: sigY - 54 * 0.76,
+          w: cw,
+          h: 54 * 0.90,
+        },
+        t0: 0,
+        t1: 0,
+        bleed: !/ /.test(ch) && (ci === 2 || ci === sigText.length - 1)
+          ? { rx: cw * 0.72, ry: 18, rot: -0.18, ox: 0, oy: -12, alpha: 0.28 }
+          : null,
+      });
+      sPrev = sNext;
+    }
+
+    // COMPILE EXACT CLASSIC-GRADE CALLIGRAPHY TIMELINE:
+    // 1) Inkwell dip -> smooth 3D flight to "D" (ZERO ink until nib touches down!)
+    // 2) Complexity-weighted glyph strokes + word hops + carriage-return / paragraph sweeps!
+    // 3) Sweep to signature -> flourish strokes -> graceful lay-down park beside signature!
+    segments = [];
+    let cursor = 0;
+    const pushSeg = (seg) => {
+      seg.t0 = cursor;
+      cursor += seg.dur;
+      seg.t1 = cursor;
+      segments.push(seg);
+      return seg;
     };
 
-    totalSpanPx = Math.max(1, cumSpan);
+    const firstGlyph = glyphList.find((g) => !g.isSpace);
+    if (firstGlyph) {
+      const firstPt = sampleGlyphStroke(firstGlyph.strokeRec, 0);
+      pushSeg({
+        type: 'travel',
+        dur: 30,
+        x0: INKWELL_PX.x,
+        y0: INKWELL_PX.y,
+        x1: firstPt.x,
+        y1: firstPt.y,
+        isInkwellDip: true,
+      });
+
+      let prevG = null;
+      for (let i = 0; i < glyphList.length; i++) {
+        const g = glyphList[i];
+        if (g.isSpace) continue;
+        const startPt = sampleGlyphStroke(g.strokeRec, 0);
+        if (prevG) {
+          const prevEnd = sampleGlyphStroke(prevG.strokeRec, 1);
+          const dy = g.y - prevG.y;
+          const dx = g.x - (prevG.x + prevG.w);
+          if (dy > prevG.h * 0.55) {
+            const isNewPara = g.paraIdx !== prevG.paraIdx;
+            pushSeg({
+              type: 'travel',
+              dur: isNewPara ? 16 : 11,
+              x0: prevEnd.x,
+              y0: prevEnd.y,
+              x1: startPt.x,
+              y1: startPt.y,
+            });
+          } else if (dx > 5.0) {
+            pushSeg({
+              type: 'hop',
+              dur: 2.2,
+              x0: prevEnd.x,
+              y0: prevEnd.y,
+              x1: startPt.x,
+              y1: startPt.y,
+            });
+          }
+        }
+        const baseDur = g.isDate ? 1.45 : 1.0;
+        const complexity = clamp(g.stroke.length / 5.5, 0.72, 1.55);
+        const seg = pushSeg({ type: 'glyph', dur: baseDur * complexity, glyphIdx: i, g });
+        g.t0 = seg.t0;
+        g.t1 = seg.t1;
+        prevG = g;
+      }
+
+      const firstSig = sigGlyphs.find((s) => !s.isSpace);
+      if (firstSig && prevG) {
+        const prevEnd = sampleGlyphStroke(prevG.strokeRec, 1);
+        const sigStart = sampleGlyphStroke(firstSig.strokeRec, 0);
+        pushSeg({
+          type: 'travel',
+          dur: 18,
+          x0: prevEnd.x,
+          y0: prevEnd.y,
+          x1: sigStart.x,
+          y1: sigStart.y,
+        });
+      }
+
+      let prevS = null;
+      for (let i = 0; i < sigGlyphs.length; i++) {
+        const sg = sigGlyphs[i];
+        if (sg.isSpace) continue;
+        const startPt = sampleGlyphStroke(sg.strokeRec, 0);
+        if (prevS) {
+          const prevEnd = sampleGlyphStroke(prevS.strokeRec, 1);
+          if (sg.x - (prevS.x + prevS.w) > 5.0) {
+            pushSeg({
+              type: 'hop',
+              dur: 2.8,
+              x0: prevEnd.x,
+              y0: prevEnd.y,
+              x1: startPt.x,
+              y1: startPt.y,
+            });
+          }
+        }
+        const seg = pushSeg({ type: 'sigGlyph', dur: 3.4, sigIdx: i, g: sg });
+        sg.t0 = seg.t0;
+        sg.t1 = seg.t1;
+        prevS = sg;
+      }
+
+      if (prevS) {
+        const sigEnd = sampleGlyphStroke(prevS.strokeRec, 1);
+        pushSeg({
+          type: 'travel',
+          dur: 24,
+          x0: sigEnd.x,
+          y0: sigEnd.y,
+          x1: Math.min(PW - 110, sigInfo.x1 + 78),
+          y1: Math.min(PH - 58, sigInfo.y + 12),
+          isPark: true,
+        });
+      }
+    }
+
+    totalTimelineUnits = Math.max(1, cursor);
     baseDirty = false;
     lastBucket = -1;
   }
@@ -374,10 +708,10 @@ export function buildDeskStation(renderer, disposables) {
   lantern.group.position.set(-SHEET_W * 0.555, 0.044, -SHEET_H * 0.28);
   root.add(lantern.group);
 
-  // --- FULL-SCALE 3D DESK CLUTTER (Compass, Coins, Memo, Inkwell, Monocle, Key, Stamp, Wax Seal) ---
+  // --- FULL-SCALE 3D DESK CLUTTER (Seated 100% flush onto the dark leather blotter with grounded contact shadows!) ---
   const clutter = create3DDeskClutter(renderer);
   clutter.group.rotation.x = -Math.PI / 2;
-  clutter.group.position.set(0, 0.050, 0);
+  clutter.group.position.set(0, 0.0385, 0);
   root.add(clutter.group);
 
   // --- REAL FULL-DETAIL VICTORIAN FOUNTAIN PEN (Matches Classic / LatheGeometry Craft!) ---
@@ -451,90 +785,162 @@ export function buildDeskStation(renderer, disposables) {
     barrelPBR.map, barrelPBR.normalMap, barrelPBR.roughnessMap, barrelPBR.metalnessMap, nibTex.map, nibTex.bumpMap
   );
 
-  // Reusable math scratch vectors (ZERO per-frame GC allocations!)
-  const _penPos = new THREE.Vector3();
+  // Reusable math scratch vectors + Classic wrist kinematics & draft flicker (ZERO per-frame GC allocations!)
   const _axis = new THREE.Vector3();
   const _hint = new THREE.Vector3();
   const _side = new THREE.Vector3();
   const _top = new THREE.Vector3();
   const _mat4 = new THREE.Matrix4();
-  let nibWorldX = 2.6;
-  let nibWorldZ = -1.6;
-  let nibLift = 0.06;
-  let activeStrokeDx = 0;
-  let activeStrokeDz = 0;
+  const cWarmHalo = new THREE.Color(0xffcf7a);
+  const cColdHalo = new THREE.Color(0x2d74ff);
+  const cWarmEmis = new THREE.Color(0xff9822);
+  const cColdEmis = new THREE.Color(0x1f52d6);
+  const cTmp = new THREE.Color();
 
-  function paintDiary(progress, nowMs, force = false) {
+  const flickerState = {
+    nextDraftAt: 2.2,
+    draftStart: -10,
+    draftDur: 0.55,
+    draftDir: 1,
+    draftDepth: 0.42,
+    level: 1.0,
+  };
+  function sampleFlameFlicker(t, corr) {
+    if (t >= flickerState.nextDraftAt) {
+      flickerState.draftStart = t;
+      flickerState.draftDur = 0.38 + Math.random() * 0.42;
+      flickerState.draftDir = Math.random() > 0.5 ? 1 : -1;
+      flickerState.draftDepth = 0.30 + Math.random() * 0.22;
+      flickerState.nextDraftAt = t + 2.4 + Math.random() * 3.6;
+    }
+    let level = 1.0 + Math.sin(t * 5.2) * 0.045 + Math.sin(t * 11.7 + 1.4) * 0.025;
+    let lean = Math.sin(t * 3.1) * 0.12;
+    const age = t - flickerState.draftStart;
+    if (age >= 0 && age <= flickerState.draftDur) {
+      const u = age / flickerState.draftDur;
+      const dip1 = Math.exp(-Math.pow((u - 0.24) / 0.14, 2)) * flickerState.draftDepth;
+      const dip2 = Math.exp(-Math.pow((u - 0.58) / 0.13, 2)) * (flickerState.draftDepth * 0.68);
+      const flare = Math.exp(-Math.pow((u - 0.82) / 0.14, 2)) * 0.20;
+      level = level - dip1 - dip2 + flare;
+      lean += Math.sin(u * Math.PI) * flickerState.draftDir * 0.85;
+    }
+    if (corr > 0.01) {
+      const stutter = Math.sin(t * 24.0) * Math.sin(t * 39.0 + 1.1);
+      const hardDrop = stutter > 0.30 ? 0.44 * corr : 0.12 * corr;
+      level = level * (1 - corr * 0.34) - hardDrop;
+      lean += Math.sin(t * 18.0) * 1.05 * corr;
+    }
+    flickerState.level = clamp(level, 0.22, 1.30);
+    return { level: flickerState.level, lean };
+  }
+
+  let nibWorldX = (INKWELL_PX.x / PW - 0.5) * SHEET_W;
+  let nibWorldZ = (INKWELL_PX.y / PH - 0.5) * SHEET_H;
+  const penPose = { dx: 0.20, dy: 0.96, dz: 0.18, roll: -0.10, lift: 0.39 };
+  let targetPose = { dx: 0.20, dy: 0.96, dz: 0.18, roll: -0.10, lift: 0.39 };
+  let isDippingInWell = true;
+
+  function paintDiary(progress, nowMs, timeSec = 0, force = false) {
     if (baseDirty) rebuildPaperAndInk();
     const p = clamp(progress, 0, 1);
+    const u = p * totalTimelineUnits;
 
-    // Update exact nib target EVERY frame (so 3D fountain pen motion is silky 60fps!)
-    const bodyProg = clamp(p / 0.90, 0, 1);
-    const sigProg = smoothstep(0.90, 1.0, p);
-    const cursorSpan = bodyProg * totalSpanPx;
+    // Locate active timeline segment (inkwell dip -> glyph strokes -> hops -> line sweeps -> signature -> park!)
+    let activeSeg = segments[0];
+    for (let i = 0; i < segments.length; i++) {
+      if (u <= segments[i].t1 || i === segments.length - 1) {
+        activeSeg = segments[i];
+        break;
+      }
+    }
 
-    let tipPxX = PW - 210;
-    let tipPxY = 128;
-    let curChar = 'a';
-    let charFrac = 0;
+    let tipPxX = INKWELL_PX.x;
+    let tipPxY = INKWELL_PX.y;
     let isWriting = false;
+    isDippingInWell = false;
+    let activeStroke = null;
+    let tDX = 0.56, tDY = 0.64, tDZ = 0.52, tRoll = 0, tLift = 0;
 
-    if (p <= 0.01) {
-      // Resting poised beside the glass inkwell in upper-right corner
-      tipPxX = PW - 205;
-      tipPxY = 148;
-      nibLift = 0.14;
-    } else if (bodyProg < 1.0) {
-      isWriting = true;
-      nibLift = 0.0;
-      for (let i = 0; i < lineLayout.length; i++) {
-        const ln = lineLayout[i];
-        if (cursorSpan <= ln.spanEnd || i === lineLayout.length - 1) {
-          const localPx = clamp(cursorSpan - ln.spanStart, 0, ln.w);
-          const frac = localPx / Math.max(1, ln.w);
-          const cFloat = frac * ln.text.length;
-          const cIdx = clamp(Math.floor(cFloat), 0, Math.max(0, ln.text.length - 1));
-          curChar = ln.text[cIdx] || 'e';
-          charFrac = cFloat - Math.floor(cFloat);
-          tipPxX = ln.x0 + localPx;
-          tipPxY = ln.y - (ln.isDate ? 8 : 5);
-          break;
+    if (activeSeg) {
+      const segT = clamp((u - activeSeg.t0) / Math.max(0.0001, activeSeg.dur), 0, 1);
+
+      if (activeSeg.type === 'glyph' || activeSeg.type === 'sigGlyph') {
+        isWriting = true;
+        activeStroke = sampleGlyphStroke(activeSeg.g.strokeRec, segT);
+        tipPxX = activeStroke.x;
+        tipPxY = activeStroke.y;
+        const tY = clamp(activeStroke.tangentY || 0, -0.5, 0.5);
+        const reach = clamp(tipPxX / PW, 0, 1);
+        const breath = Math.sin(timeSec * 3.4) * 0.012;
+        tLift = activeStroke.lift * 0.24;
+        tDX = 0.50 + reach * 0.14 - tY * 0.075 + breath;
+        tDY = 0.66 - reach * 0.06 + tLift * 0.45;
+        tDZ = 0.48 + reach * 0.06 - tY * 0.10;
+        tRoll = tY * 0.18 + (reach - 0.5) * 0.08;
+      } else if (activeSeg.type === 'hop') {
+        const st = smoothstep(0, 1, segT);
+        const arc = Math.sin(st * Math.PI);
+        tipPxX = lerp(activeSeg.x0, activeSeg.x1, st);
+        tipPxY = lerp(activeSeg.y0, activeSeg.y1, st) - arc * 5.2;
+        tLift = arc * 0.22;
+        tDX = 0.54 + arc * 0.04;
+        tDY = 0.64 + arc * 0.14;
+        tDZ = 0.52;
+      } else if (activeSeg.type === 'travel') {
+        const st = smoothstep(0, 1, segT);
+        const arc = Math.sin(st * Math.PI);
+
+        if (activeSeg.isInkwellDip) {
+          // Two-phase physical inkwell draw:
+          // Phase A (segT 0..0.32): nib submerged dead-center inside glossy black pool (y=0.44 < meniscus 0.525) lifts STRAIGHT UP out of the open brass mouth (zero rim clipping!)
+          // Phase B (segT 0.32..1.0): graceful 3D arc sweeping across the parchment down onto "D" BEFORE ink begins!
+          isDippingInWell = segT < 0.36;
+          const pullUp = smoothstep(0.0, 0.32, segT);
+          const glide = smoothstep(0.28, 1.0, segT);
+          const glideArc = Math.sin(glide * Math.PI);
+          tipPxX = lerp(activeSeg.x0, activeSeg.x1, glide);
+          tipPxY = lerp(activeSeg.y0, activeSeg.y1, glide);
+          // At segT=0: lift=0.39 -> nib y=0.438 (dipped 8.7cm into pool, collar rim at 0.567); clears rim cleanly at lift=0.88!
+          const rimLift = lerp(0.39, 0.86, pullUp);
+          tLift = lerp(rimLift, 0.0, glide) + glideArc * 0.36;
+          tDX = lerp(0.20, 0.54, glide);
+          tDY = lerp(0.96, 0.66, glide) + glideArc * 0.10;
+          tDZ = lerp(0.18, 0.50, glide);
+          tRoll = lerp(-0.10, 0.0, glide);
+        } else if (activeSeg.isPark) {
+          // Gracefully lowers barrel to rest beside the completed signature!
+          tipPxX = lerp(activeSeg.x0, activeSeg.x1, st);
+          tipPxY = lerp(activeSeg.y0, activeSeg.y1, st);
+          const layFlat = smoothstep(0.40, 1.0, st);
+          tLift = arc * 0.40 * (1 - layFlat) + layFlat * 0.05;
+          tDX = lerp(0.56, 0.72, layFlat);
+          tDY = lerp(0.64, 0.14, layFlat) + arc * 0.10 * (1 - layFlat);
+          tDZ = lerp(0.52, 0.68, layFlat);
+          tRoll = lerp(0, 0.12, layFlat);
+        } else {
+          // Carriage-return / paragraph sweep: smooth 3D lift & glide back to left margin!
+          tipPxX = lerp(activeSeg.x0, activeSeg.x1, st);
+          tipPxY = lerp(activeSeg.y0, activeSeg.y1, st);
+          tLift = arc * 0.52;
+          tDX = 0.56 + arc * 0.08;
+          tDY = 0.64 + arc * 0.18;
+          tDZ = 0.52 - arc * 0.06;
         }
       }
-    } else if (sigProg < 0.995) {
-      isWriting = true;
-      nibLift = 0.0;
-      const localPx = sigProg * sigInfo.w;
-      tipPxX = sigInfo.x0 + localPx;
-      tipPxY = sigInfo.y - 10;
-      const cIdx = clamp(Math.floor(sigProg * sigInfo.text.length), 0, sigInfo.text.length - 1);
-      curChar = sigInfo.text[cIdx] || 'k';
-      charFrac = (sigProg * sigInfo.text.length) % 1;
-    } else {
-      // Finished! Rest pen gracefully right beside the completed signature
-      tipPxX = sigInfo.x1 + 52;
-      tipPxY = sigInfo.y + 8;
-      nibLift = 0.08;
     }
 
-    // Authentic organic glyph stroke calligraphy micro-wiggle (including hop lifts for i/j/t)!
-    if (isWriting && curChar !== ' ') {
-      const pt = sampleGlyphStroke({ stroke: getStrokeForChar(curChar), x: 0, y: 0, w: 1, h: 1 }, charFrac);
-      activeStrokeDx = (pt.x - 0.5) * 0.07;
-      activeStrokeDz = (pt.y - 0.55) * 0.085;
-      nibLift = pt.lift * 0.14;
-    } else {
-      activeStrokeDx = 0;
-      activeStrokeDz = 0;
-    }
+    nibWorldX = (tipPxX / PW - 0.5) * SHEET_W;
+    nibWorldZ = (tipPxY / PH - 0.5) * SHEET_H;
+    targetPose.dx = tDX;
+    targetPose.dy = tDY;
+    targetPose.dz = tDZ;
+    targetPose.roll = tRoll;
+    targetPose.lift = tLift;
 
-    nibWorldX = (tipPxX / PW - 0.5) * SHEET_W + activeStrokeDx;
-    nibWorldZ = (tipPxY / PH - 0.5) * SHEET_H + activeStrokeDz;
-
-    // Smooth ~30Hz pixel-by-pixel ink texture blit (pure drawImage -> ~0.3ms on Safari!)
-    const bucket = Math.round(p * 420);
+    // Full 60fps ink flow synchronized 1:1 with the pen nib (pre-baked bleed sprite makes redraw <1.2ms!)
+    const bucket = Math.round(u * 4);
     if (!force && bucket === lastBucket) return;
-    if (!force && p > 0.005 && p < 0.998 && nowMs - lastUploadMs < 32) return;
+    if (!force && p > 0.002 && p < 0.998 && nowMs - lastUploadMs < 14) return;
 
     lastBucket = bucket;
     lastUploadMs = nowMs;
@@ -542,18 +948,85 @@ export function buildDeskStation(renderer, disposables) {
     // 1. Instant static aged paper blit
     pctx.drawImage(baseCv, 0, 0);
 
-    // 2. Smooth pixel-by-pixel line reveal from pre-baked inkCv!
-    for (let i = 0; i < lineLayout.length; i++) {
-      const ln = lineLayout[i];
-      if (cursorSpan <= ln.spanStart) break;
-      const revealW = Math.min(ln.w + 8, Math.ceil(cursorSpan - ln.spanStart) + 2);
-      if (revealW > 0) {
-        const sy = Math.max(0, Math.floor(ln.yTop));
-        const sh = Math.min(PH - sy, Math.ceil(ln.yBot - sy));
-        const sx = Math.max(0, Math.floor(ln.x0 - 4));
-        const sw = Math.min(PW - sx, revealW + 6);
-        pctx.drawImage(inkCv, sx, sy, sw, sh, sx, sy, sw, sh);
+    // Build exact set of currently airborne Black Emperor glyph indices (skips ONLY the exact lifted letter!)
+    const liftedSet = activeEscapers.length > 0 ? new Set() : null;
+    if (liftedSet) {
+      for (const e of activeEscapers) {
+        if (e.airborne) liftedSet.add(e.glyphIdx);
       }
+    }
+
+    // 2. Per-glyph directional stroke calligraphy reveal + fast pre-baked capillary ink bleed!
+    pctx.textAlign = 'left';
+    pctx.textBaseline = 'alphabetic';
+    let curFont = '';
+    for (let i = 0; i < glyphList.length; i++) {
+      const g = glyphList[i];
+      if (g.isSpace || u <= g.t0) continue;
+      if (liftedSet && liftedSet.has(i)) continue;
+
+      const isActive = activeSeg && activeSeg.type === 'glyph' && activeSeg.glyphIdx === i && u < g.t1;
+      const ageUnits = Math.max(0, u - g.t1);
+
+      // Authentic capillary ink bleed halo blooming organically as wet ink soaks into cotton fibers!
+      if (g.bleed && !isActive && ageUnits > 0.35) {
+        const dryGrow = smoothstep(0.35, 14.0, ageUnits);
+        if (dryGrow > 0.02) {
+          pctx.save();
+          pctx.translate(g.x + g.w * 0.5 + g.bleed.ox, g.y + g.bleed.oy);
+          pctx.rotate(g.bleed.rot);
+          const rx = Math.max(4, g.bleed.rx * (0.42 + 0.58 * dryGrow));
+          const ry = Math.max(3, g.bleed.ry * (0.42 + 0.58 * dryGrow));
+          pctx.globalAlpha = g.bleed.alpha * dryGrow;
+          pctx.drawImage(bleedSprite, -rx, -ry, rx * 2, ry * 2);
+          pctx.restore();
+        }
+      }
+
+      if (curFont !== g.fontSpec) {
+        pctx.font = g.fontSpec;
+        curFont = g.fontSpec;
+      }
+
+      if (isActive) {
+        // True progressive directional clip following the moving gold nib tip!
+        const rev = activeStroke ? clamp(activeStroke.revealFrac, 0.04, 1.0) : clamp((u - g.t0) / Math.max(0.01, g.t1 - g.t0), 0.04, 1.0);
+        pctx.save();
+        pctx.beginPath();
+        pctx.rect(g.x - 6, g.y - g.h * 1.25, (g.w + 12) * rev, g.h * 1.75);
+        pctx.clip();
+        pctx.fillStyle = '#090604';
+        pctx.globalAlpha = 1;
+        pctx.fillText(g.ch, g.x, g.y);
+        pctx.restore();
+      } else {
+        // Freshly laid strokes gleam darker wet iron-gall (#0B0805) and dry into warm antique ink (#221810)!
+        const isWet = ageUnits < 11.0 && p < 0.995;
+        pctx.fillStyle = isWet ? '#0b0805' : '#221810';
+        pctx.globalAlpha = 1;
+        pctx.fillText(g.ch, g.x, g.y);
+      }
+    }
+    pctx.globalAlpha = 1;
+
+    // 2.6 Cold sapphire Black Emperor corruption wash across the parchment (matches Classic .lantern-cold-wash!)
+    if (corruptionLevel > 0.03) {
+      pctx.save();
+      pctx.globalCompositeOperation = 'multiply';
+      pctx.globalAlpha = clamp(corruptionLevel * 0.85, 0, 0.88);
+      const cw1 = pctx.createRadialGradient(PW * 0.84, PH * 0.84, 18, PW * 0.84, PH * 0.84, PW * 0.42);
+      cw1.addColorStop(0, 'rgba(24, 46, 120, 0.56)');
+      cw1.addColorStop(0.55, 'rgba(14, 24, 62, 0.28)');
+      cw1.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      pctx.fillStyle = cw1;
+      pctx.fillRect(0, 0, PW, PH);
+      const cw2 = pctx.createRadialGradient(PW * 0.04, PH * 0.12, 16, PW * 0.06, PH * 0.14, PW * 0.36);
+      cw2.addColorStop(0, 'rgba(34, 86, 218, 0.52)');
+      cw2.addColorStop(0.55, 'rgba(14, 24, 60, 0.24)');
+      cw2.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      pctx.fillStyle = cw2;
+      pctx.fillRect(0, 0, PW, PH);
+      pctx.restore();
     }
 
     // 3. Smooth margin notes fading in beside the main text
@@ -573,15 +1046,41 @@ export function buildDeskStation(renderer, disposables) {
       pctx.restore();
     });
 
-    // 4. Smooth signature stroke reveal cleanly below the last measured line!
-    if (sigProg > 0.01) {
-      const sw = Math.min(PW - sigInfo.x0 + 8, Math.ceil(sigProg * (sigInfo.w + 14)));
-      const sy = Math.max(0, Math.floor(sigInfo.yTop));
-      const sh = Math.min(PH - sy, Math.ceil(sigInfo.yBot - sy));
-      const sx = Math.max(0, Math.floor(sigInfo.x0 - 6));
-      if (sw > 0 && sh > 0) {
-        pctx.drawImage(inkCv, sx, sy, sw, sh, sx, sy, sw, sh);
+    // 4. Per-glyph directional signature stroke reveal cleanly below the last measured line!
+    if (sigGlyphs.length > 0 && u > sigGlyphs[0].t0) {
+      pctx.font = sigGlyphs[0].fontSpec;
+      for (let i = 0; i < sigGlyphs.length; i++) {
+        const sg = sigGlyphs[i];
+        if (sg.isSpace || u <= sg.t0) continue;
+        const isActiveS = activeSeg && activeSeg.type === 'sigGlyph' && activeSeg.sigIdx === i && u < sg.t1;
+        const ageS = Math.max(0, u - sg.t1);
+
+        if (sg.bleed && !isActiveS && ageS > 0.4) {
+          const dg = smoothstep(0.4, 10.0, ageS);
+          pctx.save();
+          pctx.translate(sg.x + sg.w * 0.5, sg.y + sg.bleed.oy);
+          pctx.globalAlpha = sg.bleed.alpha * dg;
+          pctx.drawImage(bleedSprite, -sg.bleed.rx, -sg.bleed.ry, sg.bleed.rx * 2, sg.bleed.ry * 2);
+          pctx.restore();
+        }
+
+        if (isActiveS) {
+          const rev = activeStroke ? clamp(activeStroke.revealFrac, 0.04, 1.0) : clamp((u - sg.t0) / Math.max(0.01, sg.t1 - sg.t0), 0.04, 1.0);
+          pctx.save();
+          pctx.beginPath();
+          pctx.rect(sg.x - 8, sg.y - sg.h * 1.25, (sg.w + 16) * rev, sg.h * 1.75);
+          pctx.clip();
+          pctx.fillStyle = '#090604';
+          pctx.globalAlpha = 1;
+          pctx.fillText(sg.ch, sg.x, sg.y);
+          pctx.restore();
+        } else {
+          pctx.fillStyle = (ageS < 8.0 && p < 0.995) ? '#0b0805' : '#181009';
+          pctx.globalAlpha = 1;
+          pctx.fillText(sg.ch, sg.x, sg.y);
+        }
       }
+      pctx.globalAlpha = 1;
     }
 
     // 4.5 Silent Click-Only Black Emperor Emblem in the lower-right margin (revealed at p > 0.70!)
@@ -611,52 +1110,92 @@ export function buildDeskStation(renderer, disposables) {
       pctx.restore();
     }
 
-    // 5. Subtle wet iron-gall ink bead directly beneath the moving nib tip!
-    if (isWriting) {
-      pctx.fillStyle = 'rgba(12, 8, 5, 0.55)';
+    // 5. Subtle glossy wet iron-gall ink meniscus bead directly beneath the moving nib tip!
+    if (isWriting && tLift < 0.08) {
+      pctx.fillStyle = 'rgba(10, 7, 4, 0.42)';
       pctx.beginPath();
-      pctx.arc(tipPxX, tipPxY + 4, 3.2, 0, Math.PI * 2);
+      pctx.arc(tipPxX, tipPxY + 2, 2.6, 0, Math.PI * 2);
       pctx.fill();
     }
 
     paperTex.needsUpdate = true;
   }
 
-  function update(timeSec, diaryProg, nowMs) {
+  function update(timeSec, dt, diaryProg, nowMs) {
     lastDiaryProg = diaryProg;
-    paintDiary(diaryProg, nowMs);
+    paintDiary(diaryProg, nowMs, timeSec);
 
     // Smooth Black Emperor sapphire corruption transition on hover or click distortion!
     const distortActive = timeSec < emperorDistortEnd;
     const targetCorr = (emperorHover || distortActive) ? 1.0 : 0.0;
-    corruptionLevel += (targetCorr - corruptionLevel) * 0.12;
+    const corrSpeed = targetCorr > corruptionLevel ? 8.5 : 2.8;
+    corruptionLevel += (targetCorr - corruptionLevel) * (1 - Math.exp(-dt * corrSpeed));
     lantern.flameUniforms.uCorruption.value = corruptionLevel;
 
     if (activeEscapers.length > 0) {
       let anyAlive = false;
+      let airborneChanged = false;
       for (const e of activeEscapers) {
-        const u = clamp((timeSec - e.startSec) / e.dur, 0, 1);
-        if (u < 1) anyAlive = true;
-        const env = Math.pow(Math.sin(u * Math.PI), 1.25);
-        e.mesh.position.set(e.bx + e.dx * env, 0.06 + e.peakY * env, e.bz + e.dz * env);
-        e.mesh.rotation.set(e.tiltX * env, e.rotY * env, Math.sin(u * Math.PI * 2) * 0.25 * env);
-        e.mat.opacity = u > 0.01 && u < 0.99 ? 0.95 : 0;
+        const elapsed = timeSec - e.startSec;
+        if (elapsed < 0) {
+          anyAlive = true;
+          e.group.visible = false;
+          e.shadowMat.opacity = 0;
+          continue;
+        }
+        const u = clamp(elapsed / e.dur, 0, 1);
+        const nowAir = u > 0.03 && u < 0.96;
+        if (nowAir !== e.airborne) {
+          e.airborne = nowAir;
+          airborneChanged = true;
+        }
+        if (u < 1) {
+          anyAlive = true;
+          e.group.visible = true;
+          const env = Math.pow(Math.sin(u * Math.PI), 1.32);
+          const swirlX = Math.sin(u * Math.PI * 2 + e.phase) * 0.14 * env;
+          const swirlZ = Math.cos(u * Math.PI * 2 + e.phase) * 0.11 * env;
+          const curX = e.bx + e.dx * env + swirlX;
+          const curZ = e.bz + e.dz * env + swirlZ;
+          e.group.position.set(curX, 0.055 + e.peakY * env, curZ);
+          e.group.rotation.set(e.rotX * env, e.rotY * env, e.rotZ * env);
+          e.mat.opacity = 0.98;
+          e.shadow.position.set(curX + 0.06 * env, 0.0465, curZ + 0.08 * env);
+          e.shadow.scale.setScalar(e.planeSize * (0.55 + env * 0.65));
+          e.shadowMat.opacity = clamp(0.46 * (1 - env * 0.48) * Math.min(1, env * 5), 0, 0.45);
+        } else {
+          e.group.visible = false;
+          e.shadowMat.opacity = 0;
+        }
+      }
+      if (airborneChanged || corruptionLevel > 0.04) {
+        lastBucket = -1;
       }
       if (!anyAlive) {
-        activeEscapers.forEach((e) => { escapingGroup.remove(e.mesh); e.mat.dispose(); e.tex.dispose(); });
-        activeEscapers = [];
+        clearEscapingLetters();
+        lastBucket = -1;
       }
+    } else if (corruptionLevel > 0.03) {
+      lastBucket = -1;
     }
 
-    // Living candle lantern flicker + warm/corrupt halo + rising internal sparks!
-    const flicker = 0.90 + Math.sin(timeSec * 8.4) * 0.06 + Math.sin(timeSec * 17.2) * 0.035;
+    // Classic-grade intermittent draft flicker + warm/corrupt lantern glow + rising internal sparks!
+    const flk = sampleFlameFlicker(timeSec, corruptionLevel);
     lantern.flameUniforms.uTime.value = timeSec;
-    lantern.flameUniforms.uFlicker.value = flicker;
-    lantern.flameUniforms.uDraftLean.value = Math.sin(timeSec * 2.1) * 0.14;
+    lantern.flameUniforms.uFlicker.value = flk.level;
+    lantern.flameUniforms.uDraftLean.value = flk.lean;
     if (lantern.haloSprite) {
-      lantern.haloSprite.scale.setScalar(1.32 * (0.84 + flicker * 0.22));
-      lantern.haloSprite.material.opacity = clamp(0.72 * flicker, 0.28, 1.0);
-      lantern.haloSprite.material.color.setHex(0xffc872).lerp(new THREE.Color(0x4b8cff), corruptionLevel);
+      lantern.haloSprite.scale.setScalar(1.32 * (0.78 + flk.level * 0.28));
+      lantern.haloSprite.material.opacity = clamp(0.72 * flk.level, 0.22, 1.0);
+      lantern.haloSprite.material.color.copy(cWarmHalo).lerp(cColdHalo, corruptionLevel);
+    }
+    if (lantern.reflectorMat && lantern.warmGlassMat && lantern.ventGlowMat) {
+      cTmp.copy(cWarmEmis).lerp(cColdEmis, corruptionLevel);
+      lantern.reflectorMat.emissive.copy(cTmp);
+      lantern.reflectorMat.emissiveIntensity = 0.30 + flk.level * 0.65;
+      lantern.warmGlassMat.emissive.copy(cTmp);
+      lantern.warmGlassMat.emissiveIntensity = 0.08 + flk.level * 0.18;
+      lantern.ventGlowMat.color.copy(cTmp).multiplyScalar(clamp(0.65 + flk.level * 0.55, 0.25, 1.3));
     }
     if (lantern.emberPoints && lantern.emberSeeds) {
       const attr = lantern.emberPoints.geometry.attributes.position;
@@ -671,22 +1210,38 @@ export function buildDeskStation(renderer, disposables) {
         );
       }
       attr.needsUpdate = true;
+      if (lantern.emberMat) {
+        lantern.emberMat.color.copy(cWarmHalo).lerp(cColdHalo, corruptionLevel);
+        lantern.emberMat.opacity = clamp(0.45 * flk.level, 0.14, 0.86);
+      }
     }
 
-    // Full-scale weighty desk clutter arranged cleanly around our larger 7.6 × 4.75 parchment!
-    clutter.update(timeSec, 940, 600, 170, 165, 1280, 930, 10.6, 7.6, 0.72, 875, 42);
+    // Harmonized museum-grade clutter framing tightly anchored to our 7.6 x 4.75 parchment (inkwell cleanly on upper-right corner!)
+    clutter.update(timeSec, 940, 600, 170, 165, 1280, 930, 10.35, 7.36, 0.78, 926, 22);
 
-    // Authentic 3D right-handed writing posture oriented over the horizontal XZ desk!
-    const resting = diaryProg <= 0.01 || diaryProg >= 0.995;
-    _penPos.set(nibWorldX, 0.052 + nibLift, nibWorldZ);
-    penPivot.position.lerp(_penPos, 0.34);
+    // ZERO position lag: lock nib physically to the exact calligraphy timeline tip while smoothing wrist tilt/roll!
+    const poseEase = 1 - Math.exp(-dt * 24);
+    penPose.dx += (targetPose.dx - penPose.dx) * poseEase;
+    penPose.dy += (targetPose.dy - penPose.dy) * poseEase;
+    penPose.dz += (targetPose.dz - penPose.dz) * poseEase;
+    penPose.roll += (targetPose.roll - penPose.roll) * poseEase;
+    penPose.lift += (targetPose.lift - penPose.lift) * poseEase;
 
-    // Shaft points up-right & slightly toward viewer (+X, +Y, +Z) just like a real hand holding a fountain pen!
-    const dirX = resting ? 0.62 : 0.56 + activeStrokeDx * 1.4;
-    const dirY = resting ? 0.26 : 0.62 + Math.sin(timeSec * 12) * 0.015;
-    const dirZ = resting ? 0.74 : 0.54 + activeStrokeDz * 1.2;
-    _axis.set(dirX, dirY, dirZ).normalize();
-    _hint.set(-0.22, 1.0, 0.28).normalize();
+    penPivot.position.set(nibWorldX, 0.048 + penPose.lift, nibWorldZ);
+
+    // Dynamic lifted pen shadow separates & softens smoothly whenever the pen rises off the cotton sheet!
+    const liftSoft = clamp(penPose.lift * 1.4, 0, 1);
+    penShadowMesh.position.set(
+      nibWorldX + 0.32 + liftSoft * 0.28,
+      0.0455,
+      nibWorldZ + 0.18 + liftSoft * 0.22
+    );
+    penShadowMesh.scale.set(0.62 + liftSoft * 0.42, 1, 0.34 + liftSoft * 0.26);
+    penShadowMat.opacity = isDippingInWell ? 0 : lerp(0.38, 0.14, liftSoft);
+
+    // Right-handed fountain-pen wrist orientation pointing up-right (+X, +Y, +Z) across the horizontal desk
+    _axis.set(penPose.dx, penPose.dy, penPose.dz).normalize();
+    _hint.set(-0.22 + penPose.roll, 1.0, 0.28).normalize();
     _side.crossVectors(_axis, _hint).normalize();
     _top.crossVectors(_side, _axis).normalize();
     _mat4.makeBasis(_side, _axis, _top);
@@ -694,7 +1249,9 @@ export function buildDeskStation(renderer, disposables) {
   }
 
   rebuildPaperAndInk();
-  paintDiary(0.18, 0, true);
+  // Start 100% blank with pen poised in the cut-glass inkwell (zero premature text before pen arrives!)
+  paintDiary(0, 0, 0, true);
+  penPivot.position.set(nibWorldX, 0.048 + targetPose.lift, nibWorldZ);
 
   return {
     root,
@@ -715,6 +1272,7 @@ export function buildDeskStation(renderer, disposables) {
       return true;
     },
     getCorruption: () => corruptionLevel,
+    getLanternFlicker: () => flickerState.level,
     forceRedraw: () => { lastBucket = -1; lastUploadMs = 0; },
   };
 }
@@ -1028,6 +1586,22 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
     roughness: 0.94, metalness: 0.02, envMapIntensity: 0.08,
   }));
   glassMesh.position.set(0, -0.01, -0.012); glassMesh.userData.station = 'parlor'; turnGroup.add(glassMesh);
+
+  // Separate dirty-flagged retina typography plane recessed right inside the silver oval bezel (ZERO per-frame mipmap lag!)
+  let textMat = null;
+  if (glassEngine.textTex) {
+    textMat = new THREE.MeshBasicMaterial({
+      map: glassEngine.textTex,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    const textMesh = new THREE.Mesh(glassGeo, textMat);
+    textMesh.position.set(0, -0.01, -0.008);
+    textMesh.renderOrder = 2;
+    turnGroup.add(textMesh);
+    disposables.push(textMat, glassEngine.textTex);
+  }
 
   const textAnchor = new THREE.Object3D();
   textAnchor.position.set(0, -0.01, 0.006);

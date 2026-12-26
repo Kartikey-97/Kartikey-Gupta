@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { CONTACT_LINKS, PROFILE } from '@/content/profile';
+import { CONTACT_LINKS, PROFILE, RECORD_ITEMS } from '@/content/profile';
 import { QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
 import { soundscape } from '@/engine/shared/soundscape';
 import { StoryReveal } from '@/components/shell/StoryReveal';
@@ -41,6 +41,16 @@ export function ContactSection() {
               <p className="footer-lede">
                 Reach out directly for Backend or AI Systems roles — or ask the mirror about my projects, stack, and background.
               </p>
+
+              <div className="field-record" aria-label="Experience and credentials">
+                {RECORD_ITEMS.map((rec) => (
+                  <div key={rec.id} className="record-cell">
+                    <span className="record-tag">{rec.tag}</span>
+                    <strong className="record-title">{rec.title}</strong>
+                    <span className="record-meta">{rec.meta}</span>
+                  </div>
+                ))}
+              </div>
 
               <div className="contact-links">
                 {CONTACT_LINKS.map((link) =>
