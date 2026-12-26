@@ -303,7 +303,7 @@ export function mountHeroEngine({ isDev = false } = {}) {
     flipState.targetAngle = Math.round(flipState.targetAngle / Math.PI) * Math.PI + Math.PI;
     flipState.vel += 2.2;
     flipState.hasTurnedOnce = true;
-    hintEl.classList.add('off');
+    if (hintEl) hintEl.classList.add('off');
   }
 
   function beginDrag(e) {
@@ -314,7 +314,7 @@ export function mountHeroEngine({ isDev = false } = {}) {
     drag.angularVel = 0;
     flipState.vel = 0;
     flipState.hasTurnedOnce = true;
-    hintEl.classList.add('off');
+    if (hintEl) hintEl.classList.add('off');
     document.body.classList.add('card-grabbing');
     lanternEl.classList.add('hidden');
     try { cardCanvas.setPointerCapture(e.pointerId); } catch {}
@@ -442,15 +442,7 @@ export function mountHeroEngine({ isDev = false } = {}) {
 
     if (!hasMovedPointer) {
       hasMovedPointer = true;
-      hintEl.classList.add('off');
-      if (!flipState.hasTurnedOnce) {
-        flipHintTimer = setTimeout(() => {
-          if (!flipState.hasTurnedOnce && scrollProgress < 0.2) {
-            hintEl.textContent = isFinePointer ? 'grab & drag card to turn' : 'drag card sideways to turn';
-            hintEl.classList.remove('off');
-          }
-        }, 1500);
-      }
+      if (hintEl) hintEl.classList.add('off');
     }
 
     // 2. Desktop hover affordance (`grab` cursor over card) & antique lantern tracking
@@ -511,7 +503,7 @@ export function mountHeroEngine({ isDev = false } = {}) {
     enterBtn.style.opacity = (enterFade * 0.84).toFixed(3);
     enterBtn.style.pointerEvents = enterFade > 0.15 ? 'auto' : 'none';
 
-    if (scrollProgress > 0.12) hintEl.classList.add('off');
+    if (scrollProgress > 0.12 && hintEl) hintEl.classList.add('off');
     if (scrollProgress > 0.45) document.body.classList.remove('card-hoverable');
 
     const stageFade = 1 - smoothstep(0.45, 1.02, scrollProgress);

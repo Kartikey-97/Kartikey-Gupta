@@ -114,6 +114,7 @@ export function mountProjectsEngine(sectionEl) {
           <span class="qr-title">${item.title}</span>
           <span class="qr-sub">${item.subtitle}</span>
         </div>
+        <p class="qr-summary">${item.cardSummary || ''}</p>
         <p class="qr-metric">${item.impactMetric || ''}</p>
       </div>
       <div class="qr-tags">${tagsHtml}</div>

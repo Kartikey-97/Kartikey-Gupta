@@ -20,10 +20,6 @@ export function HeroSection() {
 
       <section className="hero-runway" id="heroRunway" aria-label="Hero Tarot Card">
         <div className="hero-sticky">
-          <div className="hint" id="hint">
-            move to part the fog
-          </div>
-
           <div className="hero-copy" id="heroCopy">
             <h1 id="heroTitle">
               {PROFILE.firstName}

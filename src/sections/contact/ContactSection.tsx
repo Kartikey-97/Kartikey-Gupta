@@ -140,7 +140,7 @@ export function ContactSection() {
 
           <div className="footer-bar">
             <span>{PROFILE.footerTagline}</span>
-            <span>Drag mirror to inspect in 3D · Ask politely</span>
+            <span>Backend Architecture · AI Systems · {PROFILE.availability}</span>
           </div>
         </div>
       </footer>

@@ -46,6 +46,12 @@ export function WorldExperience() {
   const [worldU, setWorldU] = useState(0);
   const [diaryProgress, setDiaryProgress] = useState(0);
   const [readAllDiary, setReadAllDiary] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setReadAllDiary(true);
+    }
+  }, []);
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [modalIdx, setModalIdx] = useState<number>(-1);
   const [copied, setCopied] = useState(false);
@@ -264,8 +270,8 @@ export function WorldExperience() {
         </div>
       ) : null}
 
-      {/* Floating Navigation Bar — hidden on Monumental Act 0 Hero just like Classic /, fades in on scroll! */}
-      <nav className={`portfolio-nav world-nav${worldU > 0.055 ? ' visible' : ''}`} aria-label="3D World navigation">
+      {/* Persistent Top Navigation — always visible from second 0 so recruiters can jump straight to Projects or CV */}
+      <nav className="portfolio-nav world-nav visible" aria-label="3D World navigation">
         {STATIONS.map((st) => (
           <button
             key={st.id}
@@ -280,6 +286,16 @@ export function WorldExperience() {
         <Link href="/" className="world-back-link" onClick={() => soundscape.playBrassClick()}>
           ← Classic
         </Link>
+        <a
+          href={PROFILE.resumeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="nav-resume"
+          onClick={() => soundscape.playBrassClick()}
+          title="Open Resume (PDF)"
+        >
+          CV ↗
+        </a>
         <button
           type="button"
           className={`portfolio-nav-btn sound-btn${soundOn ? ' sound-on' : ''}`}
@@ -323,18 +339,6 @@ export function WorldExperience() {
         style={{ opacity: weights.card }}
         aria-hidden={weights.card < 0.1}
       >
-        <div className="hud-card-top">
-          <div className="hud-micro-hint">Move to part the fog · Drag or click card to flip</div>
-          <Link
-            href="/"
-            className="world-hero-classic-pill"
-            style={{ pointerEvents: weights.card > 0.35 ? 'auto' : 'none' }}
-            onClick={() => soundscape.playBrassClick()}
-          >
-            ← Classic
-          </Link>
-        </div>
-
         <div className="hud-card-copy">
           <h1>
             {PROFILE.firstName}
@@ -344,14 +348,22 @@ export function WorldExperience() {
           <div className="hud-card-sub">{PROFILE.role}</div>
         </div>
 
-        <button
-          type="button"
-          className="hud-enter-btn"
-          style={{ pointerEvents: weights.card > 0.35 ? 'auto' : 'none' }}
-          onClick={() => handleJump('desk')}
-        >
-          [ Descend Through the Fog ↓ ]
-        </button>
+        <div className="hud-hero-actions" style={{ pointerEvents: weights.card > 0.35 ? 'auto' : 'none' }}>
+          <button
+            type="button"
+            className="hud-enter-btn"
+            onClick={() => handleJump('desk')}
+          >
+            Enter the Archive ↓
+          </button>
+          <button
+            type="button"
+            className="hud-enter-btn secondary"
+            onClick={() => handleJump('archive')}
+          >
+            View Projects
+          </button>
+        </div>
       </section>
 
       {/* STATION 1 HUD — STUDY DESK (ABOUT) */}
@@ -363,7 +375,7 @@ export function WorldExperience() {
         <div className="hud-desk-header">
           <div>
             <div className="hud-kicker">Chapter I · The Study</div>
-            <p className="hud-sub">CSE undergrad building LLM serving engines &amp; local-first tools.</p>
+            <p className="hud-sub">{PROFILE.headline}</p>
           </div>
           <div className="hud-desk-actions" style={{ pointerEvents: weights.desk > 0.35 ? 'auto' : 'none' }}>
             <span className="hud-ink-pct">{Math.round((readAllDiary ? 1 : diaryProgress) * 100)}% WRITTEN</span>
@@ -372,7 +384,6 @@ export function WorldExperience() {
             </button>
           </div>
         </div>
-        <div className="hud-micro-hint bottom">Scroll slowly to write directly on the 3D desk · Keep scrolling to exit outdoors</div>
       </section>
 
       {/* STATION 2 HUD — QUARRY MONOLITH (STACK) */}
@@ -390,11 +401,11 @@ export function WorldExperience() {
           <div className="hud-proof-deck">
             <span className="hud-proof-code">{activeTool ? activeTool.code : 'STACK INDEX'}</span>
             <div className="hud-proof-body">
-              <strong>{activeTool ? activeTool.name : 'Hover or select any carved tool'}</strong>
+              <strong>{activeTool ? activeTool.name : 'Select any tool to inspect usage'}</strong>
               <p>
                 {activeTool
                   ? activeTool.proof
-                  : 'Drag the monolith to spin 360° — click the stone to summon storm light.'}
+                  : 'Every tool below maps directly to shipped work across machine perception, information retrieval, and backend infrastructure.'}
               </p>
             </div>
             {activeTool ? <span className="hud-proof-pillar">{activeTool.pillarTitle}</span> : null}
@@ -416,7 +427,7 @@ export function WorldExperience() {
         </div>
       </section>
 
-      {/* STATION 3 HUD — ARCHIVE FOLIO (PROJECTS) */}
+      {/* STATION 3 HUD — ARCHIVE FOLIO (PROJECTS WITH IMMEDIATE TECHNICAL EVIDENCE & DIRECT LINKS) */}
       <section
         className="world-hud hud-archive"
         style={{ opacity: weights.archive }}
@@ -428,24 +439,63 @@ export function WorldExperience() {
         </div>
 
         <div className="hud-archive-strip" style={{ pointerEvents: weights.archive > 0.35 ? 'auto' : 'none' }}>
-          {PROJECT_ARTIFACTS.map((item, idx) => (
-            <button
-              key={item.id}
-              type="button"
-              className="hud-proj-card"
-              onPointerEnter={() => ctrlRef.current?.hoverProject(idx)}
-              onPointerLeave={() => ctrlRef.current?.hoverProject(-1)}
-              onClick={() => {
-                soundscape.playParchment();
-                setModalIdx(idx);
-              }}
-            >
-              <span className="hud-proj-code">{item.code}</span>
-              <strong>{item.title}</strong>
-              <span className="hud-proj-sub">{item.subtitle}</span>
-              <span className="hud-proj-cta">Unseal Dossier ↗</span>
-            </button>
-          ))}
+          {PROJECT_ARTIFACTS.map((item, idx) => {
+            const repoLink = item.links[0];
+            const liveLink = item.links[1];
+            return (
+              <article
+                key={item.id}
+                className="hud-proj-card"
+                onPointerEnter={() => ctrlRef.current?.hoverProject(idx)}
+                onPointerLeave={() => ctrlRef.current?.hoverProject(-1)}
+              >
+                <div className="hud-proj-head">
+                  <span className="hud-proj-code">{item.code}</span>
+                  <span className="hud-proj-grade">{item.gradeFull}</span>
+                </div>
+                <strong>{item.title}</strong>
+                <span className="hud-proj-sub">{item.subtitle}</span>
+                <p className="hud-proj-summary">{item.cardSummary}</p>
+                <p className="hud-proj-metric">{item.impactMetric}</p>
+                <div className="hud-proj-footer">
+                  <div className="hud-proj-direct">
+                    {repoLink ? (
+                      <a
+                        href={repoLink.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hud-proj-link"
+                        onClick={() => soundscape.playBrassClick()}
+                      >
+                        GitHub ↗
+                      </a>
+                    ) : null}
+                    {liveLink ? (
+                      <a
+                        href={liveLink.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hud-proj-link"
+                        onClick={() => soundscape.playBrassClick()}
+                      >
+                        Live Demo ↗
+                      </a>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-proj-cta"
+                    onClick={() => {
+                      soundscape.playParchment();
+                      setModalIdx(idx);
+                    }}
+                  >
+                    Dossier →
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

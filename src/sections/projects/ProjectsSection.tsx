@@ -25,7 +25,7 @@ export function ProjectsSection() {
               <h2>Projects</h2>
             </div>
             <p className="lede">
-              Selected backend engines, local-first tools, and ML experiments tucked inside the archival leather folio. Grab the folio to turn it in 3D, draw any sheet to unseal, or scan the summary cards below.
+              Flagship engineering work across optical metrology, grounded retrieval, and zero-trust infrastructure — with direct source, live demos, and full technical dossiers below.
             </p>
           </header>
         </StoryReveal>
@@ -37,14 +37,6 @@ export function ProjectsSection() {
         </div>
 
         <div className="quick-index" id="quickIndex" role="list" />
-
-        <div className="hint-row">
-          <span>Grab &amp; drag folio to inspect</span>
-          <span className="dot" aria-hidden="true" />
-          <span>Hover paper to draw</span>
-          <span className="dot" aria-hidden="true" />
-          <span>Click sheet to unseal</span>
-        </div>
       </div>
 
       {/* Physical Aged Paper Dossier Modal */}

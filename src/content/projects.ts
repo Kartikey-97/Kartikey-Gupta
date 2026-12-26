@@ -21,6 +21,7 @@ export interface ProjectArtifact {
   year: string;
   title: string;
   subtitle: string;
+  cardSummary: string;
   impactMetric: string;
   glyphType: 'diamond' | 'triad' | 'star';
   media: ArtifactMedia;
@@ -41,6 +42,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     year: '2026',
     title: 'PhaseSight',
     subtitle: 'OPTICAL VIBRATION ANALYZER',
+    cardSummary:
+      'Contactless vibration diagnostics from standard cameras using Fourier phase correlation and Target/Anchor ego-motion rejection.',
     impactMetric: '168 FPS CPU · 0.001 px RMSE · 309/309 tests · Hardware MAC 0.99',
     glyphType: 'star',
     media: {
@@ -70,6 +73,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     year: '2026',
     title: 'ManakSetu',
     subtitle: 'BIS COMPLIANCE INTELLIGENCE',
+    cardSummary:
+      'Audits 100+ page government tenders against BIS standards via hybrid vector/BM25 retrieval and cross-encoder re-ranking.',
     impactMetric: 'Hybrid RAG · <1% hallucinations · Clause-cited QCO & tender audit',
     glyphType: 'diamond',
     media: {
@@ -99,6 +104,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     year: '2026',
     title: 'CyberMesh',
     subtitle: 'ZERO-TRUST SERVICE MESH',
+    cardSummary:
+      'Async FastAPI zero-trust proxy enforcing 60s DPoP-bound JWTs, auto-learned service allowlists, and instant token revocation.',
     impactMetric: '≤15ms overhead · JWT + DPoP PoP · Auto-learned policies · PyPI SDK',
     glyphType: 'triad',
     media: {

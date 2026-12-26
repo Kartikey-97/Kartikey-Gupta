@@ -98,11 +98,11 @@ export default function OpenGraphImage() {
             style={{
               fontSize: 24,
               color: 'rgba(237, 232, 223, 0.72)',
-              maxWidth: 820,
+              maxWidth: 840,
               marginTop: 6,
             }}
           >
-            Engineering contactless optical diagnostics, grounded RAG platforms, and zero-trust infrastructure.
+            Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure.
           </div>
         </div>
 

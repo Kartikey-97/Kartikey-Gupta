@@ -3,22 +3,22 @@ import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://kartikey-gupta.vercel.app'),
-  title: 'Kartikey Gupta — Backend Architecture & AI Systems',
+  title: 'Kartikey Gupta | Backend & AI Systems',
   description:
-    'Interactive 3D portfolio of Kartikey Gupta — Backend Architecture, Optical Metrology (PhaseSight), Grounded RAG (ManakSetu), and Zero-Trust Infrastructure (CyberMesh).',
+    'Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure — PhaseSight, ManakSetu, and CyberMesh.',
   openGraph: {
-    title: 'Kartikey Gupta — Backend Architecture & AI Systems',
+    title: 'Kartikey Gupta | Backend & AI Systems',
     description:
-      'Interactive 3D portfolio — Optical Metrology (PhaseSight), Grounded RAG (ManakSetu), Zero-Trust Mesh (CyberMesh), and an AI Mirror powered by Neon pgvector + Gemini.',
+      'Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure.',
     url: 'https://kartikey-gupta.vercel.app',
     siteName: 'Kartikey Gupta',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Kartikey Gupta — Backend Architecture & AI Systems',
+    title: 'Kartikey Gupta | Backend & AI Systems',
     description:
-      'Backend Architecture, LLM Serving, Optical Diagnostics & Zero-Trust Systems.',
+      'Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure.',
   },
 };
 

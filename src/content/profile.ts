@@ -18,7 +18,8 @@ export const PROFILE = {
   firstName: 'Kartikey',
   lastName: 'Gupta',
   role: 'Backend · AI Systems',
-  headline: '3rd-year CSE undergraduate — Backend Architecture, LLM Serving & Deep Learning.',
+  headline:
+    'Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure.',
   availability: 'Open for Internships',
   email: 'kartikey_gupta@icloud.com',
   githubUrl: 'https://github.com/Kartikey-97',

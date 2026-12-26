@@ -29,7 +29,7 @@ export function StackSection() {
               <h2>Tools &amp; Stack</h2>
             </div>
             <p className="lede">
-              Rain-drenched basalt inlaid with burnished gold over a carved sanctuary plinth. Grab the monolith to rotate — or inspect the damp moss and mushrooms behind it.
+              Core languages, ML frameworks, and backend infrastructure used across PhaseSight, ManakSetu, and CyberMesh.
             </p>
           </header>
         </StoryReveal>
@@ -50,24 +50,16 @@ export function StackSection() {
           </span>
           <div className="proof-body">
             <h3 className="proof-title" id="proofTitle">
-              Hover or select any carved tool
+              Select any tool to inspect usage
             </h3>
             <p className="proof-line" id="proofLine">
-              Every tool etched into the stone maps to real systems work — inference engines, backend pipelines, and deep learning experiments.
+              Every tool listed below maps directly to shipped work across machine perception, information retrieval, and backend infrastructure.
             </p>
           </div>
           <div className="proof-pillar" id="proofPillar" />
         </section>
 
         <div className="rune-chips" id="runeChips" role="list" />
-
-        <div className="hint-row">
-          <span>Grab &amp; drag monolith to rotate</span>
-          <span className="dot" aria-hidden="true" />
-          <span>Hover tool to illuminate &amp; inspect</span>
-          <span className="dot" aria-hidden="true" />
-          <span>Click bottom storm emblem to call lightning</span>
-        </div>
       </div>
     </div>
   );

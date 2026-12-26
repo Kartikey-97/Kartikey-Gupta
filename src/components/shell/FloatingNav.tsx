@@ -7,7 +7,6 @@ import { soundscape } from '@/engine/shared/soundscape';
 import { subscribeScroll } from '@/engine/shared/scroll-coordinator';
 
 export function FloatingNav() {
-  const [visible, setVisible] = useState(false);
   const [activeId, setActiveId] = useState('sec-hero');
   const [soundOn, setSoundOn] = useState(false);
 
@@ -16,10 +15,6 @@ export function FloatingNav() {
     const unsubSound = soundscape.subscribe(setSoundOn);
 
     const unsubScroll = subscribeScroll(({ scrollY, vh, sections }) => {
-      const heroM = sections['sec-hero'];
-      const pastHero = heroM ? scrollY > heroM.height * 0.42 : scrollY > 360;
-      setVisible((prev) => (prev === pastHero ? prev : pastHero));
-
       const probeY = scrollY + vh * 0.36;
       let current = 'sec-hero';
       for (const item of NAV_ITEMS) {
@@ -40,7 +35,7 @@ export function FloatingNav() {
 
   return (
     <nav
-      className={`portfolio-nav${visible ? ' visible' : ''}`}
+      className="portfolio-nav visible"
       aria-label="Portfolio sections"
     >
       {NAV_ITEMS.map((item) => (

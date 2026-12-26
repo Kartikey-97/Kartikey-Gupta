@@ -139,7 +139,7 @@ export function mountUnifiedWorld({
 
   let targetU = 0;
   let smoothU = 0;
-  let readAllDiary = false;
+  let readAllDiary = reduceMotion;
   let activeStation = 'card';
   let hoveredToolId = null;
   let selectedToolId = null;

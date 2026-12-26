@@ -252,21 +252,33 @@
   color: rgba(242, 224, 184, 0.92);
   text-shadow: 0 3px 16px rgba(0, 0, 0, 0.92);
 }
-.hud-enter-btn {
+.hud-hero-actions {
   margin-top: auto;
-  padding: 7px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hud-enter-btn {
+  padding: 8px 18px;
   border-radius: 999px;
-  background: rgba(10, 11, 15, 0.56);
-  border: 1px solid rgba(200, 169, 106, 0.34);
+  background: rgba(10, 11, 15, 0.64);
+  border: 1px solid rgba(200, 169, 106, 0.38);
   color: #f4e2b8;
   font: 500 10.5px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   backdrop-filter: blur(8px);
   cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.hud-enter-btn.secondary {
+  background: rgba(200, 169, 106, 0.16);
+  border-color: rgba(228, 200, 137, 0.52);
+  color: #fff3d4;
 }
 .hud-enter-btn:hover {
-  background: rgba(200, 169, 106, 0.22);
+  background: rgba(200, 169, 106, 0.26);
+  border-color: rgba(228, 200, 137, 0.72);
 }
 
 /* Station 1 — Study Desk */
@@ -393,13 +405,13 @@
   color: #fff4d8;
 }
 
-/* Station 3 — Archive Projects */
+/* Station 3 — Archive Projects (Immediate Evidence + Direct Links) */
 .hud-archive-strip {
   position: absolute;
   left: 50%;
-  bottom: 26px;
+  bottom: 22px;
   transform: translateX(-50%);
-  width: min(1160px, calc(100% - 48px));
+  width: min(1200px, calc(100% - 48px));
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
@@ -408,40 +420,110 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 5px;
   text-align: left;
-  padding: 14px 18px;
+  padding: 14px 16px;
   border-radius: 8px;
-  background: rgba(14, 11, 9, 0.84);
-  border: 1px solid rgba(200, 169, 106, 0.24);
+  background: rgba(14, 11, 9, 0.88);
+  border: 1px solid rgba(200, 169, 106, 0.26);
   backdrop-filter: blur(10px);
   color: #ede8df;
-  cursor: pointer;
   transition: border-color 0.2s ease, transform 0.2s ease;
 }
 .hud-proj-card:hover {
   border-color: #d6b46e;
   transform: translateY(-2px);
 }
+.hud-proj-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
 .hud-proj-code {
   font: 500 9px var(--font-jetbrains-mono), monospace;
   letter-spacing: 0.16em;
   color: #c8a96a;
 }
+.hud-proj-grade {
+  font: 500 8.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.14em;
+  color: rgba(230, 203, 142, 0.78);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(200, 169, 106, 0.24);
+}
 .hud-proj-card strong {
-  font: 400 22px/1 var(--font-instrument-serif), Georgia, serif;
+  font: 400 24px/1.02 var(--font-instrument-serif), Georgia, serif;
+  color: #f7f1e6;
 }
 .hud-proj-sub {
-  font: 400 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.1em;
-  color: rgba(237, 232, 223, 0.62);
+  font: 500 9.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.12em;
+  color: rgba(200, 169, 106, 0.86);
+}
+.hud-proj-summary {
+  margin: 4px 0 2px;
+  font: 400 12.5px/1.44 var(--font-dm-sans), sans-serif;
+  color: rgba(237, 232, 223, 0.82);
+}
+.hud-proj-metric {
+  margin: 0;
+  padding: 5px 8px;
+  width: 100%;
+  border-left: 2px solid #c8a96a;
+  background: rgba(200, 169, 106, 0.08);
+  font: 500 10px/1.38 var(--font-jetbrains-mono), monospace;
+  color: #f2dfb6;
+}
+.hud-proj-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid rgba(200, 169, 106, 0.14);
+}
+.hud-proj-direct {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud-proj-link {
+  font: 500 10px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(237, 232, 223, 0.84);
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 169, 106, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.hud-proj-link:hover {
+  border-color: #d6b46e;
+  color: #fff5dc;
+  background: rgba(200, 169, 106, 0.16);
 }
 .hud-proj-cta {
-  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 169, 106, 0.44);
+  background: rgba(200, 169, 106, 0.14);
   font: 500 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #e6cb8e;
+  color: #f7e4b6;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.hud-proj-cta:hover {
+  background: rgba(200, 169, 106, 0.28);
+  border-color: #e6cb8e;
 }
 
 /* Station 4 — Parlor Contact + Projected Mirror Overlay */
@@ -1078,6 +1160,10 @@
 }
 
 @media (max-width: 768px) {
+  .world-nav .world-back-link,
+  .world-nav .sound-btn {
+    display: none;
+  }
   .hud-card {
     padding: 18px 18px 82px;
   }

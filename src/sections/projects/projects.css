@@ -627,6 +627,9 @@ body.folio-grabbing { cursor: grabbing !important;
   color: rgba(200, 169, 106, 0.78);
   text-transform: uppercase;
 }
+#sec-projects .qr-summary { margin: 5px 0 3px;
+  font: 400 13px/1.44 var(--font-dm-sans), sans-serif;
+  color: rgba(237, 232, 223, 0.78); }
 #sec-projects .qr-metric {
   margin: 3px 0 0;
   font: 400 12.5px/1.4 var(--font-dm-sans), sans-serif;

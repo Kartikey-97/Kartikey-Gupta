@@ -30,14 +30,14 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'C++',
         code: 'LANG · 02',
         proof:
-          'Daily algorithmic problem-solving (DP, graphs, sliding window, stacks) and performance-critical data structures.',
+          'Algorithmic problem-solving (CodeChef 1615, DP, graphs, sliding window) and performance-critical data structures.',
       },
       {
         id: 'typescript',
         name: 'TypeScript',
         code: 'LANG · 03',
         proof:
-          'Type-safe frontend engineering for local-first utilities, radial UI state machines, and interactive web apps.',
+          'Type-safe frontend engineering powering PhaseSight’s Next.js 16 workstation, ManakSetu, CyberMesh, and this portfolio.',
       },
       {
         id: 'sql',
@@ -62,24 +62,24 @@ export const STACK_PILLARS: StackPillar[] = [
       },
       {
         id: 'llm-serving',
-        name: 'LLM Serving',
+        name: 'LLM & RAG',
         code: 'ML · 02',
         proof:
-          'Hybrid retrieval, cross-encoder re-ranking, clause provenance, and low-latency LLM pipelines built in ManakSetu.',
+          'Hybrid retrieval, cross-encoder re-ranking, clause provenance, and structured Gemini pipelines built in ManakSetu.',
       },
       {
         id: 'transformers',
         name: 'Transformers',
         code: 'ML · 03',
         proof:
-          'Attention mechanics, local quantization workflows, and structured model evaluation benchmarks.',
+          'Attention mechanics, embedding retrieval, cross-encoder scoring, and structured model evaluation.',
       },
       {
         id: 'data-stack',
-        name: 'Pandas / NumPy',
+        name: 'NumPy / SciPy',
         code: 'ML · 04',
         proof:
-          'Multi-year Kaggle dataset pipelines, vectorized tensor preprocessing, and exploratory diagnostic plots.',
+          'Vectorized spectral analysis (Welch PSD/CSD), Fourier phase correlation, and optical displacement tracking in PhaseSight.',
       },
     ],
   },
@@ -100,7 +100,7 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'PostgreSQL',
         code: 'SYS · 02',
         proof:
-          'ACID-compliant data modeling, concurrency control, and transactional reliability for backend services.',
+          'ACID schema modeling, pgvector semantic search (ManakSetu & this Neon RAG mirror), and query optimization.',
       },
       {
         id: 'threejs',

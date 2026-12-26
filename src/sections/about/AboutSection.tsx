@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { DIARY_MARGIN_NOTES } from '@/content/diary';
+import { PROFILE } from '@/content/profile';
 import { mountAboutEngine } from './engine/mount-about';
 import './about.css';
 
@@ -21,9 +22,7 @@ export function AboutSection() {
           <div className="story-chapter-kicker">Chapter I · The Study</div>
           <p className="story-bridge-line">Below the fog, a desk still warm.</p>
           <h2>About Me</h2>
-          <p className="about-sub-caption">
-            CSE undergrad building LLM serving engines &amp; local-first tools.
-          </p>
+          <p className="about-sub-caption">{PROFILE.headline}</p>
         </div>
         <div className="about-prelude-right">
           <div className="about-inline-ctrls">
@@ -31,7 +30,6 @@ export function AboutSection() {
               Read All
             </button>
           </div>
-          <p className="prelude-hint">Scroll slowly to write · Scrub back up to unwrite</p>
         </div>
       </header>
 
