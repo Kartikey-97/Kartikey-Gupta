@@ -1,0 +1,70 @@
+export interface ContactLink {
+  id: 'email' | 'github' | 'linkedin' | 'resume';
+  label: string;
+  value: string;
+  href?: string;
+  actionLabel: string;
+  copyable?: boolean;
+}
+
+export interface NavItem {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export const PROFILE = {
+  name: 'Kartikey Gupta',
+  firstName: 'Kartikey',
+  lastName: 'Gupta',
+  role: 'Backend · AI Systems',
+  headline: '3rd-year CSE undergraduate — Backend Architecture, LLM Serving & Deep Learning.',
+  availability: 'Open for Internships',
+  email: 'kartikey_gupta@icloud.com',
+  githubUrl: 'https://github.com/Kartikey-97',
+  githubDisplay: 'github.com/Kartikey-97',
+  linkedinUrl: 'https://www.linkedin.com/in/kartikey-gupta-/',
+  linkedinDisplay: 'linkedin.com/in/kartikey-gupta-',
+  // Drop your PDF at public/resume.pdf or replace with an external Drive/Notion link
+  resumeUrl: '/resume.pdf',
+  footerTagline: 'Kartikey Gupta · CSE',
+} as const;
+
+export const NAV_ITEMS: NavItem[] = [
+  { id: 'sec-hero', label: 'Card', href: '#sec-hero' },
+  { id: 'sec-about', label: 'About', href: '#sec-about' },
+  { id: 'sec-tools', label: 'Stack', href: '#sec-tools' },
+  { id: 'sec-projects', label: 'Projects', href: '#sec-projects' },
+  { id: 'sec-contact', label: 'Contact', href: '#sec-contact' },
+];
+
+export const CONTACT_LINKS: ContactLink[] = [
+  {
+    id: 'email',
+    label: 'Email',
+    value: PROFILE.email,
+    actionLabel: 'Copy',
+    copyable: true,
+  },
+  {
+    id: 'github',
+    label: 'GitHub',
+    value: PROFILE.githubDisplay,
+    href: PROFILE.githubUrl,
+    actionLabel: 'Open ↗',
+  },
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    value: PROFILE.linkedinDisplay,
+    href: PROFILE.linkedinUrl,
+    actionLabel: 'Open ↗',
+  },
+  {
+    id: 'resume',
+    label: 'Resume',
+    value: 'Curriculum Vitae (PDF)',
+    href: PROFILE.resumeUrl,
+    actionLabel: 'View ↗',
+  },
+];
