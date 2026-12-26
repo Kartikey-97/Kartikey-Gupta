@@ -730,6 +730,10 @@ body.dossier-open .chapter-spine {
   .portfolio-nav a.nav-resume {
     padding: 4px 8px;
   }
+}
+
+/* Hide custom lantern cursor only on touch / coarse-pointer devices — NOT on zoomed desktop viewports! */
+@media (hover: none), (pointer: coarse) {
   .global-lantern-cursor,
   .global-lantern-aura {
     display: none !important;

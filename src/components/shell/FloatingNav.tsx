@@ -52,7 +52,7 @@ export function FloatingNav() {
       <span className="portfolio-nav-sep" aria-hidden="true" />
 
       <Link
-        href="/world"
+        href="/"
         className="nav-world"
         onClick={() => soundscape.playBrassClick()}
         title="Enter continuous 3D Estate World"

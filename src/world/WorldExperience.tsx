@@ -297,7 +297,7 @@ export function WorldExperience() {
         <div className="world-mobile-banner" role="region" aria-label="Mobile experience notice">
           <span>3D World is crafted for desktop.</span>
           <div className="world-mobile-actions">
-            <Link href="/" className="world-mobile-classic">
+            <Link href="/classic" className="world-mobile-classic">
               Open Classic ↗
             </Link>
             <button
@@ -325,9 +325,6 @@ export function WorldExperience() {
           </button>
         ))}
         <span className="portfolio-nav-sep" aria-hidden="true" />
-        <Link href="/" className="world-back-link" onClick={() => soundscape.playBrassClick()}>
-          ← Classic
-        </Link>
         <a
           href={PROFILE.resumeUrl}
           target="_blank"
