@@ -755,24 +755,27 @@
   pointer-events: auto;
 }
 @keyframes worldBoltRecoil {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-7px, 4px); }
-  45% { transform: translate(6px, -3px); }
-  70% { transform: translate(-3px, 2px); }
-  100% { transform: translate(0, 0); }
+  0% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-7px, 4px, 0); }
+  45% { transform: translate3d(6px, -3px, 0); }
+  70% { transform: translate3d(-3px, 2px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
 }
 @keyframes worldBoltRecoilHeavy {
-  0% { transform: translate(0, 0); filter: brightness(1); }
-  12% { transform: translate(-12px, 6px); filter: brightness(1.45); }
-  28% { transform: translate(11px, -5px); filter: brightness(1.22); }
-  48% { transform: translate(-8px, 4px); filter: brightness(1.38); }
-  70% { transform: translate(5px, -3px); filter: brightness(1.1); }
-  100% { transform: translate(0, 0); filter: brightness(1); }
+  0% { transform: translate3d(0, 0, 0); filter: brightness(1); }
+  12% { transform: translate3d(-12px, 6px, 0); filter: brightness(1.42); }
+  28% { transform: translate3d(11px, -5px, 0); filter: brightness(1.22); }
+  48% { transform: translate3d(-8px, 4px, 0); filter: brightness(1.36); }
+  70% { transform: translate3d(5px, -3px, 0); filter: brightness(1.10); }
+  100% { transform: translate3d(0, 0, 0); filter: brightness(1); }
 }
-.world-app.bolt-recoil {
+/* Shake ONLY fixed leaf layers — NEVER .world-app itself (ancestor transform/filter breaks position:fixed!) */
+.world-app.bolt-recoil .world-webgl-canvas,
+.world-app.bolt-recoil .world-parlor-hud {
   animation: worldBoltRecoil 0.28s ease-out;
 }
-.world-app.bolt-recoil-heavy {
+.world-app.bolt-recoil-heavy .world-webgl-canvas,
+.world-app.bolt-recoil-heavy .world-parlor-hud {
   animation: worldBoltRecoilHeavy 0.52s ease-out;
 }
 .world-mirror-form input {

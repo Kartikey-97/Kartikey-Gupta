@@ -23,6 +23,8 @@ function createScreenBoltEngine(canvas, reduceMotion) {
   let primaryPaths = [];
   let secondaryPaths = [];
   let sparks = [];
+  let recoilClearTimer = 0;
+  let recoilSecondTimer = 0;
 
   function makeJaggedPath(x0, y0, x1, y1, steps, disp) {
     const pts = [{ x: x0, y: y0 }];
@@ -61,14 +63,16 @@ function createScreenBoltEngine(canvas, reduceMotion) {
     if (reduceMotion) return;
     const footer = document.getElementById('contactFooter');
     if (!footer) return;
+    clearTimeout(recoilClearTimer);
     const cls = heavy ? 'bolt-recoil-heavy' : 'bolt-recoil';
     footer.classList.remove('bolt-recoil', 'bolt-recoil-heavy');
     void footer.offsetWidth;
     footer.classList.add(cls);
-    setTimeout(() => footer.classList.remove(cls), heavy ? 520 : 280);
+    recoilClearTimer = setTimeout(() => footer.classList.remove(cls), heavy ? 520 : 280);
   }
 
   function strikeFrom(vpX, vpY) {
+    clearTimeout(recoilSecondTimer);
     isBarrage = false;
     duration = 0.62;
     flashStrength = 0.38;
@@ -113,8 +117,9 @@ function createScreenBoltEngine(canvas, reduceMotion) {
 
     startSec = performance.now() * 0.001;
     active = true;
+    clearTimeout(recoilSecondTimer);
     triggerRecoil(true);
-    setTimeout(() => triggerRecoil(true), 420);
+    recoilSecondTimer = setTimeout(() => triggerRecoil(true), 420);
   }
 
   function strokeBatch(paths, style, lw) {
@@ -255,6 +260,7 @@ function createMirrorFxEngine(fxCanvas, maskedWrap, mirrorForm, mirrorInput, mir
   let mushStart = 0;
 
   function triggerEvernight(onMidConceal) {
+    resize();
     onMidCb = onMidConceal;
     didMidCb = false;
     eraseStart = performance.now() * 0.001;

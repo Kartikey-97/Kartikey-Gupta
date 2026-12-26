@@ -20,6 +20,7 @@ body.mirror-grabbing { cursor: grabbing !important;
   84% { transform: translate3d(-3px, 2px, 0); }
 }
 #sec-contact .bolt-recoil-heavy { animation: screenRecoilHeavy 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+#sec-contact .bolt-recoil { animation: screenRecoil 0.28s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 @keyframes screenRecoil {
 0%, 100% { transform: translate3d(0, 0, 0); }
   18% { transform: translate3d(-7px, 4px, 0); }

@@ -114,14 +114,12 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     replyErasing: false,
     divining: false,
     diviningFade: 0,
-    diviningVisualIdx: 0,
-    diviningPrevIdx: -1,
-    diviningSwapT: 1,
-    diviningNextSwapAt: 0,
-    diviningSeed: 0,
+    diviningVisualIdx: -1,
+    diviningStartSec: 0,
   };
 
   let wasDivining = false;
+  let diviningBag = [];
 
   const constellationRng = createRNG(7723);
   const constellationNodes = Array.from({ length: 13 }, (_, i) => {
@@ -140,11 +138,23 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     };
   });
 
-  function pickNextDiviningVisual(excludeIdx) {
-    const count = 8;
-    let next = Math.floor(Math.random() * (count - 1));
-    if (next >= excludeIdx) next += 1;
-    return next;
+  // Shuffled-bag picker: 1 distinct visual per question, cycling cleanly through all 8 with zero repeats!
+  function pickNextDiviningVisual(lastIdx) {
+    if (diviningBag.length === 0) {
+      diviningBag = [0, 1, 2, 3, 4, 5, 6, 7];
+      for (let i = diviningBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = diviningBag[i];
+        diviningBag[i] = diviningBag[j];
+        diviningBag[j] = tmp;
+      }
+      if (diviningBag[diviningBag.length - 1] === lastIdx) {
+        const tmp = diviningBag[0];
+        diviningBag[0] = diviningBag[diviningBag.length - 1];
+        diviningBag[diviningBag.length - 1] = tmp;
+      }
+    }
+    return diviningBag.pop();
   }
 
   /**
@@ -953,28 +963,15 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     state.adamEyeOpen += ((eyeShouldOpen ? 1 : 0) - state.adamEyeOpen) * (1 - Math.exp(-dt * 4.0));
     state.nauseaLevel += ((state.mood === 'nauseous' ? 1 : 0) - state.nauseaLevel) * (1 - Math.exp(-dt * 4.2));
 
-    // Rotating 8-visual procedural divination state machine while awaiting /api/arrodes
+    // Single serene procedural visual per query (picks a fresh one on the next question; zero mid-wait swapping!)
     if (state.divining && !wasDivining) {
       state.diviningVisualIdx = pickNextDiviningVisual(state.diviningVisualIdx);
-      state.diviningPrevIdx = -1;
-      state.diviningSwapT = 1;
-      state.diviningNextSwapAt = nowSec + 0.92 + Math.random() * 0.25;
-      state.diviningSeed += 1;
+      state.diviningStartSec = nowSec;
     }
     wasDivining = state.divining;
     const divTarget = state.divining ? 1 : 0;
-    state.diviningFade += (divTarget - state.diviningFade) * (1 - Math.exp(-dt * (state.divining ? 9.0 : 7.0)));
+    state.diviningFade += (divTarget - state.diviningFade) * (1 - Math.exp(-dt * (state.divining ? 6.8 : 5.6)));
     if (Math.abs(divTarget - state.diviningFade) < 0.005) state.diviningFade = divTarget;
-
-    if (state.divining && !reduceMotion && nowSec >= state.diviningNextSwapAt) {
-      state.diviningPrevIdx = state.diviningVisualIdx;
-      state.diviningVisualIdx = pickNextDiviningVisual(state.diviningVisualIdx);
-      state.diviningSwapT = 0;
-      state.diviningNextSwapAt = nowSec + 0.92 + Math.random() * 0.30;
-    }
-    if (state.diviningSwapT < 1) {
-      state.diviningSwapT = clamp(state.diviningSwapT + dt * 2.8, 0, 1);
-    }
 
     if (state.mood === 'adam_1' && nowSec >= state.nextBlinkAt) {
       state.blinkStart = nowSec;
@@ -1083,13 +1080,11 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
       drawAdamSingleEye(W * 0.5, H * 0.255, lockedOnYou ? 1.12 : 1.04, state.adamEyeOpen * blinkMult, lx, ly, lockedOnYou);
     }
 
-    // 8 Rotating Procedural Waiting Visuals inside Smoked Mercury Glass (while awaiting /api/arrodes!)
-    if (state.diviningFade > 0.01 && state.nauseaLevel < 0.2) {
-      const swapEase = smoothstep(0, 1, state.diviningSwapT);
-      if (state.diviningPrevIdx >= 0 && swapEase < 0.99) {
-        drawDiviningVisual(state.diviningPrevIdx, nowSec, state.diviningFade * (1 - swapEase));
-      }
-      drawDiviningVisual(state.diviningVisualIdx, nowSec, state.diviningFade * swapEase);
+    // Single procedural waiting visual per query inside smoked mercury glass (smooth fade in & out!)
+    if (state.diviningFade > 0.01 && state.diviningVisualIdx >= 0 && state.nauseaLevel < 0.2) {
+      const fadeEase = smoothstep(0, 1, state.diviningFade);
+      const localT = Math.max(0, nowSec - state.diviningStartSec);
+      drawDiviningVisual(state.diviningVisualIdx, localT, fadeEase);
     }
 
     // Dirty-flagged 3D in-glass typography layer (separate texture -> zero per-frame mipmap cost!)
