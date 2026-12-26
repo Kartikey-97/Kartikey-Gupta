@@ -44,7 +44,6 @@ export function WorldExperience() {
     parlor: 0,
   });
   const [worldU, setWorldU] = useState(0);
-  const [diaryProgress, setDiaryProgress] = useState(0);
   const [readAllDiary, setReadAllDiary] = useState(false);
 
   useEffect(() => {
@@ -112,7 +111,6 @@ export function WorldExperience() {
           setActiveStation(s.activeStation);
           setWeights(s.weights);
           setWorldU(s.u);
-          setDiaryProgress(s.diaryProgress);
         },
         onToolHover: (id: string | null) => setActiveToolId(id),
         onOpenProject: (idx: number) => setModalIdx(idx),
@@ -378,7 +376,6 @@ export function WorldExperience() {
             <p className="hud-sub">{PROFILE.headline}</p>
           </div>
           <div className="hud-desk-actions" style={{ pointerEvents: weights.desk > 0.35 ? 'auto' : 'none' }}>
-            <span className="hud-ink-pct">{Math.round((readAllDiary ? 1 : diaryProgress) * 100)}% WRITTEN</span>
             <button type="button" className={`hud-pill-btn${readAllDiary ? ' active' : ''}`} onClick={toggleReadAll}>
               {readAllDiary ? 'Follow Scroll' : 'Read All'}
             </button>

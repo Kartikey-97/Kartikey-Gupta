@@ -67,9 +67,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'fault', 'diagnostics', 'icgn', 'ods', 'modal', 'prasunex',
     ],
     content:
-      'PhaseSight (Python, OpenCV, SciPy, FastAPI, Next.js, SQLite; live at phasesight.vercel.app) is a local, non-contact optical vibration-screening workstation converting webcam, RTSP, and high-speed video footage into auditable vibration measurements. It implements sub-pixel displacement tracking via Fourier phase correlation with Target and stationary Anchor ROIs to compensate for camera ego-motion and isolate mechanical vibration, paired with measurement-reliability gates (signal quality, frequency bounds, correlation, jitter, anchor contamination) and evidence-backed AI fault hypotheses.',
+      'PhaseSight (Python, OpenCV, SciPy, NumPy, FastAPI, Next.js 16, SQLite; live at phasesight.vercel.app) is a local, non-contact optical vibration-screening workstation converting webcam, RTSP, and high-speed video into auditable displacement and modal measurements. Its 48-module Python engine combines Scharr structure-tensor gating, cubic B-spline ICGN_2D and Fourier phase-correlation sub-pixel tracking, Target and stationary Anchor ROIs with 3-tier Huber ego-motion rejection, planar homography calibration, Welch CSD/ODS modal analysis, JCGM uncertainty propagation, measurement-reliability gates (signal quality, frequency bounds, correlation, jitter, anchor contamination), and evidence-backed AI fault hypotheses.',
     answer:
-      'PhaseSight is a non-contact optical vibration workstation (Python, OpenCV, SciPy, FastAPI, Next.js) using Fourier phase correlation with Target/Anchor ROIs and reliability gates — up to 168 FPS on CPU, 0.001 px RMSE, live at phasesight.vercel.app.',
+      'PhaseSight is a Python/FastAPI/Next.js optical vibration workstation using Fourier phase correlation, cubic B-spline ICGN_2D tracking, Target/Anchor ROI ego-motion rejection, and Welch ODS — hitting 168 FPS @ 1080p on CPU and 0.9865–0.9948 MAC vs. PCB accelerometers.',
   },
   {
     id: 'phasesight-metrics',
@@ -81,9 +81,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'tests', 'cpu', 'docker', 'performance', 'metrics', 'numbers', 'results',
     ],
     content:
-      'PhaseSight runs CPU-first up to 168 FPS (8 sensors) in a 225.9 MiB Docker container, achieves 0.00083–0.00101 px synthetic RMSE, matches 200 Hz PCB accelerometers at 0.9865–0.9948 MAC on PoliTo CAMELOT footage, and passes 309/309 automated pytest checks.',
+      'PhaseSight runs CPU-first at 168 FPS on 1080p H.264 footage (8 sensors, up to 229 FPS for 4 sensors) inside a 225.9 MiB Docker container, achieves 0.00083–0.00101 px RMSE on synthetic benchmarks, matches 200 Hz PCB accelerometers at 0.9865–0.9948 MAC on real 25 FPS DSLR footage (PoliTo CAMELOT), and passes 309/309 automated pytest checks.',
     answer:
-      'PhaseSight hits up to 168 FPS on CPU inside a 225.9 MiB container, 0.00083–0.00101 px RMSE, 0.9865–0.9948 MAC against 200 Hz accelerometers, and 309/309 passing pytest checks.',
+      'PhaseSight hits 168 FPS at 1080p on CPU (8 sensors, 225.9 MiB container), 0.00083–0.00101 px synthetic RMSE, 0.9865–0.9948 MAC vs. 200 Hz PCB accelerometers on real 25 FPS DSLR footage, and 309/309 passing tests.',
   },
   {
     id: 'manaksetu-overview',
@@ -140,9 +140,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'security', 'validation', 'performance',
     ],
     content:
-      'CyberMesh was benchmarked at 4.90 ms P99 latency on the DPoP verification path across 200 requests — adding only 3.68 ms P99 overhead over direct service calls — and validated against 7/7 simulated attack scenarios, blocking token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral-movement attempts.',
+      'CyberMesh adds +3.68 ms P99 proxy overhead over direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests) and blocks token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral movement across 7 simulated attack scenarios.',
     answer:
-      'Across 200 requests, CyberMesh measured 4.90 ms P99 on its DPoP path (only 3.68 ms P99 overhead over direct calls) and blocked 7/7 simulated attacks: replay, forged tokens, SQLi, reconnaissance, and lateral movement.',
+      'Across 200 requests, CyberMesh adds +3.68 ms P99 proxy overhead over direct calls (4.90 ms total DPoP path) and blocks token replay, forged tokens, SQLi, reconnaissance, and lateral movement.',
   },
   {
     id: 'projects-summary',
@@ -154,9 +154,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'flagship', 'showcase', 'summary', 'work',
     ],
     content:
-      'Kartikey’s three flagship shipped projects are: (1) PhaseSight — non-contact optical vibration analyzer using Fourier phase correlation & reliability gates (168 FPS CPU, 309/309 tests); (2) ManakSetu — BIS compliance & procurement RAG indexing 1,017 Qdrant vectors + Random Forest 14-feature classifier; and (3) CyberMesh — zero-trust RS256/DPoP service-mesh proxy (4.90 ms P99, 7/7 attacks blocked, PyPI SDK). All three are deployed live on Vercel.',
+      'Kartikey’s Python builds span all three flagship projects plus his internship: (1) PhaseSight — Python/OpenCV/SciPy/FastAPI non-contact optical vibration analyzer (168 FPS @ 1080p CPU, 309/309 pytest); (2) ManakSetu — FastAPI/Qdrant/Gemini/Scikit-Learn BIS compliance platform over 1,017 standards + 14-feature Random Forest; (3) CyberMesh — async FastAPI zero-trust RS256/DPoP service-mesh proxy (+3.68 ms P99 overhead, published cybermesh-sdk on PyPI); and (4) at Technoledge India, a deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser migrated to a production Django backend.',
     answer:
-      'His three flagship builds are PhaseSight (optical vibration metrology), ManakSetu (Qdrant + Gemini + Random Forest compliance RAG), and CyberMesh (4.90 ms P99 zero-trust DPoP service mesh) — all live on Vercel.',
+      'In Python, Kartikey built PhaseSight (OpenCV/SciPy/FastAPI optical vibration analyzer), ManakSetu (FastAPI/Qdrant/Gemini/Scikit-Learn BIS compliance RAG), CyberMesh (async FastAPI RS256/DPoP zero-trust proxy + PyPI SDK), and Technoledge’s Django/spaCy deterministic resume parser.',
   },
   {
     id: 'stack-languages-backend',

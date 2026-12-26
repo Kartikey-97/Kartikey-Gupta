@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const sparseHits = retrieveSparseChunks(question, 6);
+    const sparseHits = retrieveSparseChunks(question, 8);
     let contextChunks: RetrievedChunk[] = [];
     let sourceTag = 'rag-bm25-gemini';
 
@@ -149,12 +149,12 @@ export async function POST(req: NextRequest) {
             1 - (embedding <=> $1::vector) AS similarity
           FROM arrodes_chunks
           ORDER BY embedding <=> $1::vector
-          LIMIT 8;
+          LIMIT 10;
           `,
           [vectorLiteral]
         );
-        const denseFiltered = denseRows.filter((r) => Number(r.similarity) >= 0.36);
-        contextChunks = fuseDenseAndSparse(denseFiltered, sparseHits, 4);
+        const denseFiltered = denseRows.filter((r) => Number(r.similarity) >= 0.32);
+        contextChunks = fuseDenseAndSparse(denseFiltered, sparseHits, 8);
         sourceTag = 'rag-hybrid-rrf';
       } catch (dbErr) {
         console.warn('[api/arrodes] Neon unavailable, degrading cleanly to Tier-2 BM25+Gemini:', dbErr instanceof Error ? dbErr.message : dbErr);
@@ -163,12 +163,19 @@ export async function POST(req: NextRequest) {
 
     // Tier 2: Zero-DB Hybrid BM25 + Gemini synthesis (works immediately on Vercel with ONLY GEMINI_API_KEY!)
     if (contextChunks.length === 0) {
-      contextChunks = retrieveHybridSparse(question, 4);
+      contextChunks = retrieveHybridSparse(question, 8);
     }
 
-    // If query has no match in sparse or dense retrieval, pass top overview + contact so Gemini politely redirects
-    if (contextChunks.length === 0) {
-      contextChunks = retrieveHybridSparse('kartikey projects experience contact', 3);
+    // Ensure broad/cross-project queries always see the project overview & experience context too
+    if (contextChunks.length < 4) {
+      const broad = retrieveHybridSparse('kartikey projects experience stack contact', 6);
+      const seen = new Set(contextChunks.map((c) => c.id));
+      for (const b of broad) {
+        if (!seen.has(b.id) && contextChunks.length < 8) {
+          contextChunks.push(b);
+          seen.add(b.id);
+        }
+      }
     }
 
     const reply = await generateArrodesReply(geminiApiKey, question, contextChunks);

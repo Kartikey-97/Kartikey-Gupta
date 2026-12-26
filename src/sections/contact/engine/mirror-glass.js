@@ -137,14 +137,14 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     }
 
     const len = text.length;
-    const isLore = state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'adam' || state.replyTone === 'divining';
-    const fontSize = len > 170 ? 35 : len > 110 ? 40 : (isLore ? 48 : 45);
-    const lineHeight = Math.round(fontSize * 1.36);
+    const isLore = state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'adam';
+    const fontSize = len > 300 ? 28 : len > 220 ? 32 : len > 155 ? 36 : len > 105 ? 40 : (isLore ? 48 : 44);
+    const lineHeight = Math.round(fontSize * 1.34);
     const maxW = 540;
 
     tctx.save();
-    tctx.globalAlpha = state.replyTone === 'divining' ? alpha * 0.78 : alpha;
-    tctx.font = `${state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'divining' ? 'italic ' : ''}500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+    tctx.globalAlpha = alpha;
+    tctx.font = `${state.replyTone === 'lore' || state.replyTone === 'golden' ? 'italic ' : ''}500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
     tctx.textAlign = 'center';
     tctx.textBaseline = 'middle';
 

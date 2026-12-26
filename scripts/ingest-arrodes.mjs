@@ -51,7 +51,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://github.com/Kartikey-97/PhaseSight',
     content:
-      'PhaseSight (Python, OpenCV, SciPy, FastAPI, Next.js, SQLite; live at https://phasesight.vercel.app/) is a local, non-contact optical vibration-screening workstation converting webcam, RTSP streams, and high-speed video replay into auditable vibration measurements. It implements sub-pixel displacement tracking using Fourier phase correlation with Target and stationary Anchor ROIs to compensate for camera motion and isolate mechanical vibration, plus measurement-reliability gates (signal quality, frequency bounds, correlation, jitter, anchor contamination) and evidence-backed AI fault hypotheses.',
+      'PhaseSight (Python, OpenCV, SciPy, NumPy, FastAPI, Next.js 16, SQLite; live at https://phasesight.vercel.app/) is a local, non-contact optical vibration-screening workstation converting webcam, RTSP, and high-speed video into auditable displacement and modal measurements. Its 48-module Python engine combines Scharr structure-tensor gating, cubic B-spline ICGN_2D and Fourier phase-correlation tracking, Target and stationary Anchor ROIs with 3-tier Huber ego-motion rejection, planar homography calibration, Welch CSD/ODS modal analysis, JCGM uncertainty propagation, and measurement-reliability gates.',
   },
   {
     id: 'phasesight-metrics',
@@ -59,7 +59,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://phasesight.vercel.app/',
     content:
-      'PhaseSight runs CPU-first up to 168 FPS (8 sensors) in a 225.9 MiB Docker container, achieves 0.00083–0.00101 px synthetic RMSE, matches 200 Hz PCB accelerometers at 0.9865–0.9948 MAC on PoliTo CAMELOT footage, and passes 309/309 automated pytest checks.',
+      'PhaseSight runs CPU-first at 168 FPS on 1080p H.264 footage (8 sensors, up to 229 FPS for 4 sensors) in a 225.9 MiB Docker container, achieves 0.00083–0.00101 px RMSE on synthetic stress tests, matches 200 Hz PCB accelerometers at 0.9865–0.9948 MAC on real 25 FPS DSLR footage (PoliTo CAMELOT), and passes 309/309 automated pytest checks.',
   },
   {
     id: 'manaksetu-overview',
@@ -91,7 +91,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://cyber-mesh.vercel.app/',
     content:
-      'CyberMesh measured 4.90 ms P99 latency on the DPoP verification path across 200 requests, adding only 3.68 ms P99 overhead versus direct service calls, and validated 7/7 simulated attack scenarios — blocking token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral-movement attempts.',
+      'CyberMesh adds +3.68 ms P99 proxy overhead versus direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests) and blocks token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral-movement attempts across 7 simulated attack scenarios.',
   },
   {
     id: 'projects-summary',
@@ -99,7 +99,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://github.com/Kartikey-97',
     content:
-      'Kartikey’s flagship shipped builds are PhaseSight (non-contact optical vibration workstation, 168 FPS CPU), ManakSetu (BIS procurement compliance intelligence with 1,017 Qdrant vectors & Random Forest 14-feature classifier), and CyberMesh (zero-trust RS256/DPoP service-mesh proxy at 4.90 ms P99 blocking 7/7 attacks) — all deployed live on Vercel.',
+      'Kartikey’s Python builds span all three flagship projects plus his internship: (1) PhaseSight — Python/OpenCV/SciPy/FastAPI non-contact optical vibration workstation (168 FPS @ 1080p CPU, 309/309 pytest); (2) ManakSetu — FastAPI/Qdrant/Gemini/Scikit-Learn BIS procurement intelligence over 1,017 standards + 14-feature Random Forest; (3) CyberMesh — async FastAPI zero-trust RS256/DPoP proxy (+3.68 ms P99 overhead, cybermesh-sdk on PyPI); and (4) Technoledge India’s deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser on Django.',
   },
   {
     id: 'stack-languages-backend',

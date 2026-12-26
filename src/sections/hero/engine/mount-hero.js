@@ -118,9 +118,9 @@ export function mountHeroEngine({ isDev = false } = {}) {
     dispScale: 0.015,
     keyIntensity: 32.0,
     envIntensity: 2.0,
-    outerFog: 1.25,
-    cardFog: 0.32,
-    nameFog: 0.07
+    outerFog: 1.18,
+    cardFog: 0.06,
+    nameFog: 0.02
   };
 
   let activeCardW = 2.4;

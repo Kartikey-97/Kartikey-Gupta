@@ -117,8 +117,8 @@ export const STATIONS: StationMeta[] = [
     dwellStart: 0.72,
     dwellEnd: 0.80,
     dwellCenter: 0.76,
-    camPos: [24.0, -23.95, -1.9],
-    lookAt: [24.0, -24.25, -11.8],
+    camPos: [24.0, -23.70, -0.35],
+    lookAt: [24.0, -25.05, -11.8],
     fogColor: '#140c07',
     fogDensity: 0.015,
     ambientColor: '#e2c9a2',
@@ -241,8 +241,8 @@ const f23Pos = new THREE.CatmullRomCurve3(
     new THREE.Vector3(24.0,  -4.40, -4.40),
     new THREE.Vector3(24.0, -10.80, -5.55),
     new THREE.Vector3(24.0, -18.60, -4.10),
-    new THREE.Vector3(24.0, -22.65, -1.95),
-    new THREE.Vector3(24.0, -23.95, -1.90),
+    new THREE.Vector3(24.0, -22.50, -1.10),
+    new THREE.Vector3(24.0, -23.70, -0.35),
   ],
   false,
   'centripetal',
@@ -254,9 +254,9 @@ const f23Look = new THREE.CatmullRomCurve3(
     new THREE.Vector3(24.0,  -4.80,  -5.80),
     new THREE.Vector3(24.0, -14.80,  -6.00),
     new THREE.Vector3(24.0, -22.20,  -6.80),
-    new THREE.Vector3(24.0, -23.80, -10.40),
-    new THREE.Vector3(24.0, -24.15, -11.80),
-    new THREE.Vector3(24.0, -24.25, -11.80),
+    new THREE.Vector3(24.0, -24.20, -10.40),
+    new THREE.Vector3(24.0, -24.85, -11.80),
+    new THREE.Vector3(24.0, -25.05, -11.80),
   ],
   false,
   'centripetal',
@@ -266,7 +266,7 @@ const f23Look = new THREE.CatmullRomCurve3(
 // Flight 3 -> 4 (u: 0.80 -> 0.92): Smooth Steadicam sweep past Folio & straight between 3D swinging bookcases!
 const f34Pos = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0, -23.95,  -1.90),
+    new THREE.Vector3(24.0, -23.70,  -0.35),
     new THREE.Vector3(28.1, -22.75,  -6.20),
     new THREE.Vector3(27.7, -22.60, -11.40),
     new THREE.Vector3(24.5, -23.35, -16.80),
@@ -279,7 +279,7 @@ const f34Pos = new THREE.CatmullRomCurve3(
 );
 const f34Look = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0, -24.25, -11.80),
+    new THREE.Vector3(24.0, -25.05, -11.80),
     new THREE.Vector3(24.2, -23.40, -19.50),
     new THREE.Vector3(24.2, -23.60, -26.00),
     new THREE.Vector3(24.4, -23.90, -32.00),

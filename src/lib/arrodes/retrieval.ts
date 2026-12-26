@@ -64,8 +64,11 @@ const SYNONYM_EXPANSIONS: Record<string, string[]> = {
   nlp: ['spacy', 'ner', 'rag', 'llm', 'technoledge', 'manaksetu'],
   rag: ['manaksetu', 'qdrant', 'embeddings', 'gemini', 'reranking'],
   llm: ['rag', 'gemini', 'vertex', 'ai', 'manaksetu'],
-  python: ['fastapi', 'django', 'stack', 'languages'],
-  backend: ['fastapi', 'django', 'rest', 'websockets', 'async', 'stack'],
+  python: ['fastapi', 'django', 'phasesight', 'manaksetu', 'cybermesh', 'projects'],
+  built: ['projects', 'phasesight', 'manaksetu', 'cybermesh', 'technoledge'],
+  build: ['projects', 'phasesight', 'manaksetu', 'cybermesh', 'technoledge'],
+  made: ['projects', 'phasesight', 'manaksetu', 'cybermesh'],
+  backend: ['fastapi', 'django', 'rest', 'websockets', 'async', 'cybermesh', 'manaksetu'],
   contact: ['email', 'github', 'linkedin', 'hire', 'availability'],
   hire: ['contact', 'availability', 'email', 'internship'],
   email: ['contact', 'mail'],
@@ -89,6 +92,7 @@ const PHRASE_BOOSTS: Array<{ re: RegExp; chunkId: string; bonus: number }> = [
   { re: /\b(oracle\s+certified|cyfrin|updraft|blockchain\s+basics|certif)/i, chunkId: 'certifications', bonus: 8 },
   { re: /\b(google\s+cloud\s+run|wireshark|mongodb|redis|docker\s+compose)\b/i, chunkId: 'stack-security-infra', bonus: 6 },
   { re: /\b(vertex\s+ai|scikit[- ]learn|vector\s+search|embeddings)\b/i, chunkId: 'stack-ai-ml', bonus: 5 },
+  { re: /\b(what\s+(did|has)\s+he\s+(built|build|made|create)|built\s+in\s+python|python\s+projects?)\b/i, chunkId: 'projects-summary', bonus: 7 },
   { re: /\b(how\s+to\s+reach|contact\s+info|get\s+in\s+touch|email\s+address|open\s+for)\b/i, chunkId: 'contact-availability', bonus: 6 },
 ];
 
@@ -153,7 +157,7 @@ export interface ScoredChunk {
 /**
  * IDF-weighted BM25 + synonym expansion + phrase-boost sparse retrieval
  */
-export function retrieveSparseChunks(rawQuestion: string, topK = 4): ScoredChunk[] {
+export function retrieveSparseChunks(rawQuestion: string, topK = 8): ScoredChunk[] {
   const q = rawQuestion.trim();
   if (!q) return [];
 
@@ -223,7 +227,7 @@ export interface HybridCandidate {
 export function fuseDenseAndSparse(
   denseHits: HybridCandidate[],
   sparseHits: ScoredChunk[],
-  topK = 4
+  topK = 8
 ): HybridCandidate[] {
   const K = 60;
   const fused = new Map<string, { item: HybridCandidate; rrf: number }>();

@@ -121,11 +121,11 @@ export default function OpenGraphImage() {
           }}
         >
           <div style={{ display: 'flex', gap: '28px' }}>
-            <span>PHASESIGHT · 168 FPS CPU</span>
+            <span>PHASESIGHT · 168 FPS @ 1080P</span>
             <span style={{ color: '#c8a96a' }}>·</span>
-            <span>MANAKSETU · 1,017 STANDARDS</span>
+            <span>MANAKSETU · 1,017 BIS STANDARDS</span>
             <span style={{ color: '#c8a96a' }}>·</span>
-            <span>CYBERMESH · 4.90MS P99</span>
+            <span>CYBERMESH · +3.68MS P99 OVERHEAD</span>
           </div>
           <span style={{ color: '#c8a96a' }}>kartikey-gupta.vercel.app</span>
         </div>

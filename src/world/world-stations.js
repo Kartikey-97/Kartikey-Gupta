@@ -1449,9 +1449,9 @@ export function buildArchiveStation(renderer, disposables) {
 
     const paperW = 1.98, paperH = 2.74, PACKET_D = 0.132;
     const specs = [
-      { x: -1.78, y: 0.22, z:  0.200, rotZ:  0.095, restTint: 1.00, curlSeed: 0.4 },
-      { x:  0.00, y: 0.34, z: -0.020, rotZ: -0.012, restTint: 0.92, curlSeed: 1.9 },
-      { x:  1.78, y: 0.26, z: -0.245, rotZ: -0.095, restTint: 0.85, curlSeed: 3.4 },
+      { x: -1.78, y: 0.22, z:  0.200, rotZ:  0.095, hoverRotZ:  0.045, restTint: 1.00, curlSeed: 0.4 },
+      { x:  0.00, y: 0.34, z: -0.020, rotZ: -0.012, hoverRotZ:  0.000, restTint: 0.92, curlSeed: 1.9 },
+      { x:  1.78, y: 0.26, z: -0.245, rotZ: -0.095, hoverRotZ: -0.045, restTint: 0.85, curlSeed: 3.4 },
     ];
     const edgeTex = createStackedPagesEdgeTexture(renderer, false);
     const edgeTopTex = createStackedPagesEdgeTexture(renderer, true);
@@ -1459,38 +1459,168 @@ export function buildArchiveStation(renderer, disposables) {
     const edgeTopMat = new THREE.MeshStandardMaterial({ map: edgeTopTex, roughness: 0.92 });
     const pktFaceMat = new THREE.MeshStandardMaterial({ color: 0xd8cab0, roughness: 0.94 });
 
+    // Classic-grade fanned peeking inner parchment sheets + soft packet-to-packet & pocket-lip shadows!
+    const subCv = makeCanvas(512, 682);
+    drawCleanCropped(subCv.getContext('2d'), paperSrc, 512, 682, 0.075);
+    const subSheetTex = new THREE.CanvasTexture(subCv);
+    subSheetTex.colorSpace = THREE.SRGBColorSpace;
+    const subSheetMat = new THREE.MeshStandardMaterial({
+      map: subSheetTex, color: 0xcdbfa3, roughness: 0.95, metalness: 0.01, side: THREE.DoubleSide,
+    });
+
+    // Physically bounded cast-shadow texture applied ONLY onto overlapping dossier faces (ZERO spill in empty air!)
+    const overlapShadowCv = makeCanvas(256, 256);
+    {
+      const oc = overlapShadowCv.getContext('2d');
+      oc.clearRect(0, 0, 256, 256);
+      // Soft dark cast shadow hugging the left overlap edge + bottom leather pocket lip
+      const gx = oc.createLinearGradient(0, 0, 125, 0);
+      gx.addColorStop(0.00, 'rgba(14, 9, 5, 0.56)');
+      gx.addColorStop(0.32, 'rgba(18, 12, 7, 0.34)');
+      gx.addColorStop(0.72, 'rgba(20, 13, 8, 0.10)');
+      gx.addColorStop(1.00, 'rgba(20, 13, 8, 0)');
+      oc.fillStyle = gx;
+      oc.fillRect(0, 0, 130, 256);
+    }
+    const overlapShadowTex = new THREE.CanvasTexture(overlapShadowCv);
+
+    const pocketLipShadowCv = makeCanvas(256, 256);
+    {
+      const pc = pocketLipShadowCv.getContext('2d');
+      pc.clearRect(0, 0, 256, 256);
+      // Soft ambient occlusion darkening the lower portion of each dossier tucked inside the leather pocket
+      const gy = pc.createLinearGradient(0, 118, 0, 256);
+      gy.addColorStop(0.00, 'rgba(12, 8, 5, 0)');
+      gy.addColorStop(0.30, 'rgba(14, 9, 5, 0.24)');
+      gy.addColorStop(0.68, 'rgba(10, 6, 3, 0.52)');
+      gy.addColorStop(1.00, 'rgba(8, 5, 3, 0.72)');
+      pc.fillStyle = gy;
+      pc.fillRect(0, 118, 256, 138);
+    }
+    const pocketLipShadowTex = new THREE.CanvasTexture(pocketLipShadowCv);
+
+    // Backboard ambient occlusion behind the 3 tucked dossiers onto the interior leather board
+    const backAOcv = makeCanvas(512, 256);
+    {
+      const bc = backAOcv.getContext('2d');
+      const bg = bc.createRadialGradient(256, 148, 40, 256, 148, 238);
+      bg.addColorStop(0.0, 'rgba(8, 5, 3, 0.52)');
+      bg.addColorStop(0.65, 'rgba(10, 6, 3, 0.24)');
+      bg.addColorStop(1.0, 'rgba(10, 6, 3, 0)');
+      bc.fillStyle = bg;
+      bc.fillRect(0, 0, 512, 256);
+    }
+    const backAOTex = new THREE.CanvasTexture(backAOcv);
+    const backAOGeo = new THREE.PlaneGeometry(FW * 0.92, FH * 0.84);
+    const backAOMat = new THREE.MeshBasicMaterial({ map: backAOTex, transparent: true, depthWrite: false });
+    const backAOMesh = new THREE.Mesh(backAOGeo, backAOMat);
+    backAOMesh.position.set(0, -0.14, BACK_Z + 0.062);
+    turnGroup.add(backAOMesh);
+    disposables.push(subSheetTex, subSheetMat, overlapShadowTex, pocketLipShadowTex, backAOTex, backAOGeo, backAOMat);
+
     PROJECT_ARTIFACTS.forEach((art, idx) => {
       const sp = specs[idx];
       const fGrp = new THREE.Group(); fGrp.position.set(sp.x, sp.y, sp.z); fGrp.rotation.z = sp.rotZ;
       const pMaps = compilePaperDossierMaps(paperSrc, art, coverEls[idx], renderer);
       const backPaperTex = compilePaperBackTexture(paperSrc, art, renderer);
       const tabFrontTex = compileTabTexture(paperSrc, art.tab, renderer, false);
+      const tabBackTex = compileTabTexture(paperSrc, art.tab, renderer, true);
 
       const block = new THREE.Mesh(new THREE.BoxGeometry(paperW - 0.01, paperH - 0.01, PACKET_D), [edgeMat, edgeMat, edgeTopMat, edgeTopMat, pktFaceMat, pktFaceMat]);
       block.userData.station = 'archive'; block.userData.artifactIdx = idx; fGrp.add(block); grabbableMeshes.push(block);
 
       const mainGeo = createCurvedPaperGeometry(paperW, paperH, sp.curlSeed);
-      const frontMesh = new THREE.Mesh(mainGeo, new THREE.MeshStandardMaterial({ map: pMaps.map, normalMap: pMaps.normalMap, normalScale: new THREE.Vector2(0.16, 0.16), color: new THREE.Color().setScalar(sp.restTint), roughness: 0.92, side: THREE.FrontSide }));
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: pMaps.map, normalMap: pMaps.normalMap, normalScale: new THREE.Vector2(0.16, 0.16),
+        color: new THREE.Color().setScalar(sp.restTint), roughness: 0.92, side: THREE.FrontSide,
+      });
+      const frontMesh = new THREE.Mesh(mainGeo, frontMat);
       frontMesh.position.z = PACKET_D * 0.5 + 0.008; frontMesh.userData.station = 'archive'; frontMesh.userData.artifactIdx = idx;
       fGrp.add(frontMesh); grabbableMeshes.push(frontMesh);
 
-      const backMesh = new THREE.Mesh(mainGeo, new THREE.MeshStandardMaterial({ map: backPaperTex, roughness: 0.94, side: THREE.BackSide }));
-      backMesh.position.z = -(PACKET_D * 0.5 + 0.008); fGrp.add(backMesh);
+      const backMat = new THREE.MeshStandardMaterial({
+        map: backPaperTex, color: new THREE.Color().setScalar(sp.restTint), roughness: 0.94, side: THREE.BackSide,
+      });
+      const backMesh = new THREE.Mesh(mainGeo, backMat);
+      backMesh.position.z = -(PACKET_D * 0.5 + 0.008); backMesh.userData.station = 'archive'; backMesh.userData.artifactIdx = idx;
+      fGrp.add(backMesh); grabbableMeshes.push(backMesh);
 
+      // Physically exact pocket-lip recess shadow hugging the curved front face of this dossier (ZERO air spill!)
+      const lipShadowMat = new THREE.MeshBasicMaterial({
+        map: pocketLipShadowTex, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+      });
+      const lipShadowMesh = new THREE.Mesh(mainGeo, lipShadowMat);
+      lipShadowMesh.position.z = PACKET_D * 0.5 + 0.012;
+      fGrp.add(lipShadowMesh);
+
+      // Physically exact cast shadow from the overlapping front dossier (File 0 -> File 1, File 1 -> File 2)!
+      let overlapShadowMat = null;
+      if (idx > 0) {
+        overlapShadowMat = new THREE.MeshBasicMaterial({
+          map: overlapShadowTex, transparent: true, opacity: idx === 1 ? 0.86 : 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+        });
+        const ovMesh = new THREE.Mesh(mainGeo, overlapShadowMat);
+        ovMesh.position.z = PACKET_D * 0.5 + 0.014;
+        fGrp.add(ovMesh);
+        disposables.push(overlapShadowMat);
+      }
+
+      // Solid Extruded File Tab (Front + Right-Reading Rear + thickness matching Classic!)
       const tabW = paperW * 0.56, tabH = 0.21;
       const tabShape = createFolioRectShape(tabW, tabH, 0.045);
       const tabGeo = createNormalizedShapeFace(tabShape, tabW, tabH);
-      const tabMesh = new THREE.Mesh(tabGeo, new THREE.MeshStandardMaterial({ map: tabFrontTex, roughness: 0.92 }));
-      tabMesh.position.set(-paperW * 0.17, paperH * 0.5 + tabH * 0.42, -(PACKET_D * 0.25) + 0.012);
+      const tabBodyGeo = new THREE.ExtrudeGeometry(tabShape, { depth: 0.018, bevelEnabled: false });
+      tabBodyGeo.translate(0, 0, -0.009);
+      const tabBody = new THREE.Mesh(tabBodyGeo, edgeMat);
+      tabBody.position.set(-paperW * 0.17, paperH * 0.5 + tabH * 0.42, -(PACKET_D * 0.25));
+      tabBody.userData.station = 'archive'; tabBody.userData.artifactIdx = idx; fGrp.add(tabBody); grabbableMeshes.push(tabBody);
+
+      const tabFrontMat = new THREE.MeshStandardMaterial({
+        map: tabFrontTex, color: new THREE.Color().setScalar(sp.restTint), roughness: 0.92, side: THREE.FrontSide,
+      });
+      const tabMesh = new THREE.Mesh(tabGeo, tabFrontMat);
+      tabMesh.position.set(-paperW * 0.17, paperH * 0.5 + tabH * 0.42, -(PACKET_D * 0.25) + 0.011);
       tabMesh.userData.station = 'archive'; tabMesh.userData.artifactIdx = idx; fGrp.add(tabMesh); grabbableMeshes.push(tabMesh);
+
+      const tabBackMat = new THREE.MeshStandardMaterial({
+        map: tabBackTex, color: new THREE.Color().setScalar(sp.restTint), roughness: 0.94, side: THREE.BackSide,
+      });
+      const tabBackMesh = new THREE.Mesh(tabGeo, tabBackMat);
+      tabBackMesh.position.set(-paperW * 0.17, paperH * 0.5 + tabH * 0.42, -(PACKET_D * 0.25) - 0.011);
+      tabBackMesh.userData.station = 'archive'; tabBackMesh.userData.artifactIdx = idx; fGrp.add(tabBackMesh); grabbableMeshes.push(tabBackMesh);
+
+      // Three subtly fanned peeking inner parchment sheets matching Classic's tactile multi-page stack!
+      const underGeoA = createCurvedPaperGeometry(paperW * 0.99, paperH * 0.99, sp.curlSeed + 0.7);
+      const underMeshA = new THREE.Mesh(underGeoA, subSheetMat);
+      underMeshA.position.set(0.042, 0.026, 0.032); underMeshA.rotation.z = -0.018; fGrp.add(underMeshA);
+
+      const underGeoB = createCurvedPaperGeometry(paperW * 0.985, paperH * 0.985, sp.curlSeed + 1.4);
+      const underMeshB = new THREE.Mesh(underGeoB, subSheetMat);
+      underMeshB.position.set(-0.036, 0.038, -0.032); underMeshB.rotation.z = 0.020; fGrp.add(underMeshB);
+
+      const underGeoC = createCurvedPaperGeometry(paperW * 0.995, paperH * 0.995, sp.curlSeed + 2.2);
+      const underMeshC = new THREE.Mesh(underGeoC, subSheetMat);
+      underMeshC.position.set(0.016, 0.048, -0.004); underMeshC.rotation.z = 0.008; fGrp.add(underMeshC);
 
       if (idx !== 1) {
         const rib = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.22, 0.008), ribbonMat);
         rib.position.set(idx === 0 ? 0.54 : 0.46, paperH * 0.5 + 0.055, 0.004); rib.rotation.z = idx === 0 ? -0.14 : 0.08; fGrp.add(rib);
       }
 
-      turnGroup.add(fGrp); fileEntries.push({ group: fGrp, spec: sp, lift: 0 });
-      disposables.push(mainGeo, tabGeo, pMaps.map, pMaps.normalMap, backPaperTex, tabFrontTex);
+      turnGroup.add(fGrp);
+      fileEntries.push({
+        group: fGrp,
+        spec: sp,
+        mats: [frontMat, backMat, tabFrontMat, tabBackMat],
+        lipShadowMat,
+        overlapShadowMat,
+        lift: 0,
+        tint: sp.restTint,
+      });
+      disposables.push(
+        mainGeo, frontMat, backMat, lipShadowMat, tabGeo, tabBodyGeo, tabFrontMat, tabBackMat,
+        underGeoA, underGeoB, underGeoC, pMaps.map, pMaps.normalMap, backPaperTex, tabFrontTex, tabBackTex
+      );
     });
 
     const pocketShape = createPocketShape(POCKET_W, POCKET_H, 0.17);
@@ -1512,6 +1642,8 @@ export function buildArchiveStation(renderer, disposables) {
 
     const tl = createBrassCornerMesh(0.36, 0.114, brassMat); tl.position.set(-FW / 2 - 0.015, -0.22 + FH / 2 + 0.015, BACK_Z); tl.rotation.z = -Math.PI / 2; turnGroup.add(tl);
     const tr = createBrassCornerMesh(0.36, 0.114, brassMat); tr.position.set(FW / 2 + 0.015, -0.22 + FH / 2 + 0.015, BACK_Z); tr.rotation.z = Math.PI; turnGroup.add(tr);
+    const bl = createBrassCornerMesh(0.42, 0.12, brassMat); bl.position.set(-POCKET_W / 2 - 0.02, pocketY - POCKET_H / 2 - 0.02, POCKET_Z); turnGroup.add(bl);
+    const br = createBrassCornerMesh(0.42, 0.12, brassMat); br.position.set(POCKET_W / 2 + 0.02, pocketY - POCKET_H / 2 - 0.02, POCKET_Z); br.rotation.z = Math.PI / 2; turnGroup.add(br);
 
     disposables.push(
       backGeo, backFaceGeo, pocketGeo, pFaceGeo,
@@ -1528,12 +1660,32 @@ export function buildArchiveStation(renderer, disposables) {
     root, tiltGroup, turnGroup,
     getHitTargets: () => grabbableMeshes,
     update: (dt, hoveredIdx) => {
+      const k = 1 - Math.exp(-dt * 12);
       for (let i = 0; i < fileEntries.length; i++) {
         const f = fileEntries[i];
-        const target = hoveredIdx === i ? 0.62 : 0;
-        f.lift += (target - f.lift) * (1 - Math.exp(-dt * 12));
-        f.group.position.y = f.spec.y + f.lift;
-        f.group.rotation.z = lerp(f.spec.rotZ, f.spec.rotZ * 0.4, f.lift * 1.4);
+        const isHov = hoveredIdx === i;
+        const targetLift = isHov ? 0.64 : 0;
+        const targetTint = isHov ? 1.04 : f.spec.restTint;
+        f.lift += (targetLift - f.lift) * k;
+        f.tint += (targetTint - f.tint) * k;
+        const liftFrac = clamp(f.lift / 0.64, 0, 1);
+
+        f.group.position.set(
+          f.spec.x + (i === 0 ? -0.06 : i === 2 ? 0.06 : 0) * liftFrac,
+          f.spec.y + f.lift,
+          f.spec.z + 0.05 * liftFrac
+        );
+        f.group.rotation.z = lerp(f.spec.rotZ, f.spec.hoverRotZ, liftFrac);
+        for (let m = 0; m < f.mats.length; m++) {
+          f.mats[m].color.setScalar(f.tint);
+        }
+        // As a dossier rises out of the leather pocket, its pocket-lip occlusion softens naturally!
+        f.lipShadowMat.opacity = lerp(0.88, 0.24, liftFrac);
+        // And when the front overlapping file lifts up, its cast shadow on the next file softens!
+        if (f.overlapShadowMat && i > 0) {
+          const prevLift = clamp(fileEntries[i - 1].lift / 0.64, 0, 1);
+          f.overlapShadowMat.opacity = (i === 1 ? 0.86 : 0.78) * (1 - prevLift * 0.62) * (1 - liftFrac * 0.45);
+        }
       }
     },
     loadArt: async () => {
@@ -1579,6 +1731,15 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
     roughnessMap: backPBR.roughnessMap, roughness: 1.0, metalnessMap: backPBR.metalnessMap, metalness: 1.0,
   }));
   backPlate.position.set(0, -0.01, -0.258); backPlate.rotation.y = Math.PI; turnGroup.add(backPlate);
+
+  // Sculpted antique silver rear bezel ring matching Classic's 360-degree Mirror inspection!
+  const backBezelGeo = new THREE.TorusGeometry(1.0, 0.026, 14, 72);
+  const backBezelMat = new THREE.MeshStandardMaterial({ color: 0xa6a39c, metalness: 0.90, roughness: 0.30 });
+  const backBezel = new THREE.Mesh(backBezelGeo, backBezelMat);
+  backBezel.scale.set(MIRROR_W * 0.364, MIRROR_H * 0.384, 1);
+  backBezel.position.set(0, -0.01, -0.256);
+  turnGroup.add(backBezel);
+  disposables.push(backBezelGeo, backBezelMat);
 
   const glassGeo = new THREE.CircleGeometry(1, 72); glassGeo.scale(MIRROR_W * 0.318, MIRROR_H * 0.348, 1);
   const glassMesh = new THREE.Mesh(glassGeo, new THREE.MeshStandardMaterial({

@@ -405,26 +405,26 @@
   color: #fff4d8;
 }
 
-/* Station 3 — Archive Projects (Immediate Evidence + Direct Links) */
+/* Station 3 — Archive Projects (Compact Immediate Evidence Strip leaving 100% of 3D Folio clear above!) */
 .hud-archive-strip {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 14px;
   transform: translateX(-50%);
-  width: min(1200px, calc(100% - 48px));
+  width: min(1220px, calc(100% - 48px));
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 .hud-proj-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 3px;
   text-align: left;
-  padding: 14px 16px;
+  padding: 10px 13px;
   border-radius: 8px;
-  background: rgba(14, 11, 9, 0.88);
+  background: rgba(14, 11, 9, 0.90);
   border: 1px solid rgba(200, 169, 106, 0.26);
   backdrop-filter: blur(10px);
   color: #ede8df;
@@ -442,44 +442,44 @@
   gap: 8px;
 }
 .hud-proj-code {
-  font: 500 9px var(--font-jetbrains-mono), monospace;
+  font: 500 8.5px var(--font-jetbrains-mono), monospace;
   letter-spacing: 0.16em;
   color: #c8a96a;
 }
 .hud-proj-grade {
-  font: 500 8.5px var(--font-jetbrains-mono), monospace;
+  font: 500 8px var(--font-jetbrains-mono), monospace;
   letter-spacing: 0.14em;
   color: rgba(230, 203, 142, 0.78);
-  padding: 2px 6px;
+  padding: 1px 6px;
   border-radius: 3px;
   border: 1px solid rgba(200, 169, 106, 0.24);
 }
 .hud-proj-card strong {
-  font: 400 24px/1.02 var(--font-instrument-serif), Georgia, serif;
+  font: 400 20px/1.02 var(--font-instrument-serif), Georgia, serif;
   color: #f7f1e6;
 }
 .hud-proj-sub {
-  font: 500 9.5px var(--font-jetbrains-mono), monospace;
+  font: 500 9px var(--font-jetbrains-mono), monospace;
   letter-spacing: 0.12em;
   color: rgba(200, 169, 106, 0.86);
 }
 .hud-proj-summary {
-  margin: 4px 0 2px;
-  font: 400 12.5px/1.44 var(--font-dm-sans), sans-serif;
+  margin: 2px 0;
+  font: 400 11.5px/1.38 var(--font-dm-sans), sans-serif;
   color: rgba(237, 232, 223, 0.82);
 }
 .hud-proj-metric {
   margin: 0;
-  padding: 5px 8px;
+  padding: 4px 7px;
   width: 100%;
   border-left: 2px solid #c8a96a;
   background: rgba(200, 169, 106, 0.08);
-  font: 500 10px/1.38 var(--font-jetbrains-mono), monospace;
+  font: 500 9.5px/1.34 var(--font-jetbrains-mono), monospace;
   color: #f2dfb6;
 }
 .hud-proj-footer {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 6px;
   width: 100%;
   display: flex;
   justify-content: space-between;

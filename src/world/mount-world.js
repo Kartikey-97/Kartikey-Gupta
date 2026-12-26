@@ -97,14 +97,14 @@ export function mountUnifiedWorld({
 
   scene.add(cardSt.root, deskSt.root, quarrySt.root, archiveSt.root, parlorSt.root);
 
-  // Real interactive spring-physics parting gray fog over Station 0 (lush volumetric clouds against deep obsidian sky!)
+  // Real interactive spring-physics parting gray fog over Station 0 — lush along the sides, crystal clear over the Tarot Card!
   const fogEngine = fogCanvas ? createSpringPuffFog(fogCanvas, reduceMotion) : null;
-  const fogTuning = { outerFog: 1.28, cardFog: 0.36, nameFog: 0.09 };
+  const fogTuning = { outerFog: 1.18, cardFog: 0.06, nameFog: 0.02 };
   const fogLantern = { x: 0.5, y: 0.5, vx: 0, vy: 0, active: false };
   if (fogEngine) {
     fogEngine.setZones(
-      { cx: 0.5, cy: 0.50, hw: 0.20, hh: 0.44 },
-      { cx: 0.5, cy: 0.50, hw: 0.22, hh: 0.14 }
+      { cx: 0.5, cy: 0.50, hw: 0.24, hh: 0.46 },
+      { cx: 0.5, cy: 0.50, hw: 0.24, hh: 0.16 }
     );
   }
 
@@ -329,6 +329,7 @@ export function mountUnifiedWorld({
       document.body.style.cursor = nextIdx >= 0 ? 'pointer' : '';
     } else if (activeStation === 'quarry') {
       const hits = pickActiveStation(e.clientX, e.clientY);
+      document.body.style.cursor = hits.length ? 'grab' : '';
       let toolId = null;
       if (hits.length && hits[0].uv) {
         const u = hits[0].uv.x, v = 1 - hits[0].uv.y;
@@ -340,6 +341,9 @@ export function mountUnifiedWorld({
         hoveredToolId = toolId;
         if (callbacks.onToolHover) callbacks.onToolHover(hoveredToolId || selectedToolId);
       }
+    } else if (activeStation === 'parlor') {
+      const hits = pickActiveStation(e.clientX, e.clientY);
+      document.body.style.cursor = hits.length ? 'grab' : '';
     }
   }
 
@@ -398,14 +402,9 @@ export function mountUnifiedWorld({
     if (sessionApiCache.has(cacheKey)) { applyMirrorResponse(sessionApiCache.get(cacheKey)); return; }
 
     const nowMs = Date.now();
-    if (MIRROR_API_ENDPOINT && nowMs - lastApiCallAt >= 2000) {
+    if (MIRROR_API_ENDPOINT && nowMs - lastApiCallAt >= 1200) {
       lastApiCallAt = nowMs;
       if (callbacks.onMirrorPending) callbacks.onMirrorPending(true);
-      parlorSt.glassEngine.state.mood = 'normal';
-      parlorSt.glassEngine.state.replyText = 'The mercury clouds…';
-      parlorSt.glassEngine.state.replyTone = 'divining';
-      parlorSt.glassEngine.state.replyShift = 'none';
-      if (callbacks.onMirrorReply) callbacks.onMirrorReply('The mercury clouds…', 'divining', 'none');
       try {
         const res = await fetch(MIRROR_API_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: cleaned }) });
         if (res.ok) {

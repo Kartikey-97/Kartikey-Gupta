@@ -44,7 +44,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     subtitle: 'OPTICAL VIBRATION ANALYZER',
     cardSummary:
       'Contactless vibration diagnostics from standard cameras using Fourier phase correlation and Target/Anchor ego-motion rejection.',
-    impactMetric: '168 FPS CPU · 0.001 px RMSE · 309/309 tests · 0.9865–0.9948 MAC vs. PCB accelerometers',
+    impactMetric:
+      '168 FPS @ 1080p (8 sensors, CPU) · 0.001 px synthetic RMSE · 0.9865–0.9948 MAC vs. PCB accels',
     glyphType: 'star',
     media: {
       coverImage: '/assets/exhibit-phasesight.webp',
@@ -57,7 +58,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     architecture:
       'CPU-first Python scientific engine (48 modules) pairing Scharr structure-tensor gating, cubic B-spline ICGN_2D tracking, planar homographies, 3-tier Huber ego-motion rejection, Welch CSD/ODS, and JCGM uncertainty propagation — served via FastAPI + WebSockets to a Next.js 16 workstation.',
     outcome:
-      'Up to 168 FPS (8 sensors) on M1 CPU inside a 225.9 MiB Docker container; 0.00083–0.00101 px synthetic RMSE; 0.9865–0.9948 MAC vs 200 Hz PCB accelerometers on PoliTo CAMELOT (25 FPS DSLR); 309/309 pytest checks passing.',
+      '168 FPS @ 1080p H.264 (8 sensors, up to 229 FPS for 4 sensors) on M1 CPU inside a 225.9 MiB Docker container; 0.00083–0.00101 px RMSE on synthetic stress tests; 0.9865–0.9948 MAC vs. 200 Hz PCB accelerometers on real 25 FPS DSLR footage (PoliTo CAMELOT); 309/309 pytest checks passing.',
     stack: ['Python', 'FastAPI', 'Next.js 16', 'TypeScript', 'NumPy / SciPy', 'OpenCV'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/PhaseSight' },
@@ -75,7 +76,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     subtitle: 'BIS COMPLIANCE INTELLIGENCE',
     cardSummary:
       'Audits procurement tenders against 1,017 indexed BIS standards using Qdrant Cloud, Gemini embeddings, and a 14-feature Random Forest classifier.',
-    impactMetric: '1,017 indexed standards · Random Forest (14 features) · Grouped validation · Evidence-tracked',
+    impactMetric:
+      '4.1s live tender audit · 1,017 BIS standards · Automated gap, QCO & clause provenance',
     glyphType: 'diamond',
     media: {
       coverImage: '/assets/cover-manaksetu.webp',
@@ -106,7 +108,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     subtitle: 'ZERO-TRUST SERVICE MESH',
     cardSummary:
       'Zero-trust FastAPI service-mesh proxy enforcing RS256 identity verification, DPoP Proof-of-Possession, JTI replay protection, and in-flight revocation.',
-    impactMetric: '4.90 ms P99 DPoP · 3.68 ms P99 overhead vs. direct · 7/7 attacks blocked',
+    impactMetric:
+      '+3.68 ms P99 proxy overhead · Blocks replay, forged tokens, SQLi, recon & lateral movement',
     glyphType: 'triad',
     media: {
       coverImage: '/assets/cover-cybermesh.webp',
@@ -119,7 +122,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     architecture:
       'Async FastAPI zero-trust service-mesh proxy enforcing RS256 JWT identity verification, DPoP Proof-of-Possession signatures, JTI replay protection, and in-flight per-service revocation — paired with SSE telemetry, Dockerized services, and the published cybermesh-sdk on PyPI.',
     outcome:
-      'Measured 4.90 ms P99 latency on the DPoP verification path across 200 requests, adding only 3.68 ms P99 overhead versus direct service calls; validated 7/7 simulated attack scenarios (token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral movement).',
+      'Adds +3.68 ms P99 overhead versus direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests); blocks token replay, forged tokens, SQL injection, reconnaissance, and lateral movement across 7 simulated attack scenarios.',
     stack: ['Python', 'FastAPI', 'Docker', 'JWT (RS256)', 'DPoP', 'SSE'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/CyberMesh' },
