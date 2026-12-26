@@ -65,14 +65,14 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'LLM & RAG',
         code: 'ML · 02',
         proof:
-          'Hybrid retrieval, cross-encoder re-ranking, clause provenance, and structured Gemini pipelines built in ManakSetu.',
+          'Qdrant Cloud + Gemini embeddings, deterministic multi-signal reranking, and schema-constrained structured reasoning in ManakSetu.',
       },
       {
         id: 'transformers',
         name: 'Transformers',
         code: 'ML · 03',
         proof:
-          'Attention mechanics, embedding retrieval, cross-encoder scoring, and structured model evaluation.',
+          'Attention mechanics, embedding retrieval, NLP entity extraction (spaCy NER), and structured model evaluation.',
       },
       {
         id: 'data-stack',
@@ -100,7 +100,7 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'PostgreSQL',
         code: 'SYS · 02',
         proof:
-          'ACID schema modeling, pgvector semantic search (ManakSetu & this Neon RAG mirror), and query optimization.',
+          'ACID schema modeling in ManakSetu, Neon pgvector semantic search powering this portfolio’s AI mirror, and query optimization.',
       },
       {
         id: 'threejs',

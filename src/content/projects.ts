@@ -44,7 +44,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     subtitle: 'OPTICAL VIBRATION ANALYZER',
     cardSummary:
       'Contactless vibration diagnostics from standard cameras using Fourier phase correlation and Target/Anchor ego-motion rejection.',
-    impactMetric: '168 FPS CPU · 0.001 px RMSE · 309/309 tests · Hardware MAC 0.99',
+    impactMetric: '168 FPS CPU · 0.001 px RMSE · 309/309 tests · 0.9865–0.9948 MAC vs. PCB accelerometers',
     glyphType: 'star',
     media: {
       coverImage: '/assets/exhibit-phasesight.webp',
@@ -74,8 +74,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     title: 'ManakSetu',
     subtitle: 'BIS COMPLIANCE INTELLIGENCE',
     cardSummary:
-      'Audits 100+ page government tenders against BIS standards via hybrid vector/BM25 retrieval and cross-encoder re-ranking.',
-    impactMetric: 'Hybrid RAG · <1% hallucinations · Clause-cited QCO & tender audit',
+      'Audits procurement tenders against 1,017 indexed BIS standards using Qdrant Cloud, Gemini embeddings, and a 14-feature Random Forest classifier.',
+    impactMetric: '1,017 indexed standards · Random Forest (14 features) · Grouped validation · Evidence-tracked',
     glyphType: 'diamond',
     media: {
       coverImage: '/assets/cover-manaksetu.webp',
@@ -84,12 +84,12 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
       caption: 'Fig. 02 — Live ManakSetu tender audit mapping NIT #MCD-2024-LT-09 to 7 BIS standards & 3 flagged gaps.',
     },
     problem:
-      '100+ page government procurement tenders bury mandatory Bureau of Indian Standards (BIS) clauses and QCO requirements. Naive full-document RAG misses minor clauses and risks citing obsolete or fabricated standards.',
+      '100+ page government procurement tenders bury mandatory Bureau of Indian Standards (BIS) clauses and QCO requirements. Naive full-document RAG misses minor clauses and risks citing obsolete or irrelevant standards.',
     architecture:
-      'Decoupled microservice RAG pipeline: React + Vite frontend on Vercel, FastAPI document gateway (PyMuPDF/DOCX/XLSX), and a dedicated inference service combining MiniLM embeddings, FAISS/pgvector/Qdrant hybrid retrieval, cross-encoder re-ranking, and Gemini API across 6 deterministic verification modules.',
+      'Procurement intelligence platform built on FastAPI, PostgreSQL, Qdrant Cloud, Gemini embeddings, and Scikit-Learn: indexes 1,017 technical-standard vectors, applies deterministic multi-signal reranking, scores applicability via a Random Forest classifier (14 retrieval and text-matching features with grouped validation), and pairs Gemini query understanding with schema-constrained structured reasoning.',
     outcome:
-      'Built for SIH PS 26108: granular requirement extraction boosts targeted retrieval accuracy (~45% est.), clause-level provenance keeps hallucinations under <1%, QCO/superseded conflicts flag in milliseconds, and strict JSON schemas guarantee deterministic UI output.',
-    stack: ['Python', 'FastAPI', 'React', 'PostgreSQL / pgvector', 'FAISS / Qdrant', 'Gemini API'],
+      '1,017 BIS technical standards indexed and searchable in Qdrant Cloud; grouped validation across requirement-standard pairs for applicability classification; automated compliance-gap and standard-currentness checks with clause-level evidence tracking.',
+    stack: ['Python', 'FastAPI', 'PostgreSQL', 'Qdrant', 'Gemini API', 'Scikit-Learn'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/ManakSetu' },
       { label: 'Live Workspace ↗', href: 'https://project-manak-setu.vercel.app/' },
@@ -105,8 +105,8 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     title: 'CyberMesh',
     subtitle: 'ZERO-TRUST SERVICE MESH',
     cardSummary:
-      'Async FastAPI zero-trust proxy enforcing 60s DPoP-bound JWTs, auto-learned service allowlists, and instant token revocation.',
-    impactMetric: '≤15ms overhead · JWT + DPoP PoP · Auto-learned policies · PyPI SDK',
+      'Zero-trust FastAPI service-mesh proxy enforcing RS256 identity verification, DPoP Proof-of-Possession, JTI replay protection, and in-flight revocation.',
+    impactMetric: '4.90 ms P99 DPoP · 3.68 ms P99 overhead vs. direct · 7/7 attacks blocked',
     glyphType: 'triad',
     media: {
       coverImage: '/assets/cover-cybermesh.webp',
@@ -117,10 +117,10 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     problem:
       'Internal microservice networks often rely on implicit perimeter trust, letting a single compromised container move laterally, replay stolen tokens, or abuse downstream endpoints without visibility.',
     architecture:
-      'Lightweight async FastAPI zero-trust proxy + mini-CA issuing short-lived 60s JWTs with DPoP proof-of-possession signatures, 30s Learning Mode that auto-generates allowlists without YAML, weighted trust scoring (identity 0.4 · behavior 0.3 · context 0.3), SSE telemetry, and the published cybermesh-sdk on PyPI.',
+      'Async FastAPI zero-trust service-mesh proxy enforcing RS256 JWT identity verification, DPoP Proof-of-Possession signatures, JTI replay protection, and in-flight per-service revocation — paired with SSE telemetry, Dockerized services, and the published cybermesh-sdk on PyPI.',
     outcome:
-      'Target proxy overhead ≤15 ms via in-memory checks; instant per-service revocation kill-switch invalidating unexpired tokens; automated 4-phase attack simulator (lateral movement, replay, forged PoP, rate abuse) visualized live in React.',
-    stack: ['Python', 'FastAPI', 'JWT / DPoP', 'React', 'Docker', 'SSE'],
+      'Measured 4.90 ms P99 latency on the DPoP verification path across 200 requests, adding only 3.68 ms P99 overhead versus direct service calls; validated 7/7 simulated attack scenarios (token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral movement).',
+    stack: ['Python', 'FastAPI', 'Docker', 'JWT (RS256)', 'DPoP', 'SSE'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/CyberMesh' },
       { label: 'Live Dashboard ↗', href: 'https://cyber-mesh.vercel.app/' },

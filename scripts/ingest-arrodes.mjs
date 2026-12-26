@@ -75,7 +75,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://project-manak-setu.vercel.app/',
     content:
-      'In ManakSetu, Kartikey developed an applicability-classification pipeline using Random Forest with 14 retrieval and text-matching features including grouped validation across requirement-standard pairs, paired with deterministic multi-signal reranking over 1,017 indexed BIS standard vectors keeping hallucinations under 1%.',
+      'In ManakSetu, Kartikey developed an applicability-classification pipeline using Random Forest with 14 retrieval and text-matching features including grouped validation across requirement-standard pairs, paired with deterministic multi-signal reranking and evidence-tracked compliance checks over 1,017 indexed BIS standard vectors.',
   },
   {
     id: 'cybermesh-overview',
@@ -115,7 +115,7 @@ const CORPUS = [
     category: 'stack',
     source_url: '/resume.pdf',
     content:
-      'AI/ML: Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant, FAISS, pgvector), Scikit-Learn, spaCy, Gemini, Vertex AI, PyTorch, OpenCV, and SciPy.',
+      'AI/ML: Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant, pgvector), Scikit-Learn, spaCy, Gemini, Vertex AI, PyTorch, OpenCV, and SciPy.',
   },
   {
     id: 'stack-security-infra',

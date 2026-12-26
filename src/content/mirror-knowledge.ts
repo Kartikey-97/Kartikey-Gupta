@@ -110,9 +110,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'classification', 'grouped', 'validation', 'rerank', 'scoring', 'ml', 'model', 'mlops',
     ],
     content:
-      'In ManakSetu, Kartikey developed a Random Forest applicability-classification pipeline using 14 retrieval and text-matching features with grouped cross-validation across requirement-standard pairs, combined with deterministic multi-signal reranking over 1,017 indexed BIS standard vectors to keep hallucinations under 1%.',
+      'In ManakSetu, Kartikey developed a Random Forest applicability-classification pipeline using 14 retrieval and text-matching features with grouped validation across requirement-standard pairs, combined with deterministic multi-signal reranking and clause-level evidence tracking over 1,017 indexed BIS standard vectors.',
     answer:
-      'ManakSetu pairs 1,017 Qdrant standard vectors with a Random Forest applicability classifier trained on 14 retrieval/text-matching features (with grouped validation) and deterministic multi-signal reranking to keep hallucinations below 1%.',
+      'ManakSetu pairs 1,017 Qdrant standard vectors and Gemini embeddings with a Random Forest applicability classifier (14 retrieval/text-matching features, grouped validation), deterministic multi-signal reranking, and evidence-tracked compliance checks.',
   },
   {
     id: 'cybermesh-overview',
@@ -184,9 +184,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'transformers', 'opencv', 'scipy', 'numpy', 'pandas', 'qdrant', 'faiss', 'pgvector',
     ],
     content:
-      'AI/ML stack: Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant, FAISS, pgvector), Scikit-Learn, spaCy NER, Gemini API, Vertex AI, PyTorch, OpenCV, and SciPy.',
+      'AI/ML stack: Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant, pgvector), Scikit-Learn, spaCy NER, Gemini API, Vertex AI, PyTorch, OpenCV, and SciPy.',
     answer:
-      'In AI/ML he works with Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant/pgvector/FAISS), Scikit-Learn, spaCy, Gemini, Vertex AI, and PyTorch.',
+      'In AI/ML he works with Machine Learning, NLP, RAG, LLMs, Embeddings, Vector Search (Qdrant and pgvector), Scikit-Learn, spaCy, Gemini, Vertex AI, and PyTorch.',
   },
   {
     id: 'stack-security-infra',
