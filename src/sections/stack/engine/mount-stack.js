@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, loadFirstImage } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, loadFirstImage, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { attachStageVisibility, disposeThreeStage } from '@/engine/shared/stage-lifecycle';
 import { soundscape } from '@/engine/shared/soundscape';
 import { STACK_PILLARS } from '@/content/stack';
@@ -655,9 +655,9 @@ export function mountStackEngine(sectionEl, callbacks = {}) {
     (document.fonts && typeof document.fonts.load === 'function')
       ? Promise.race([
           Promise.all([
-            document.fonts.load('700 62px "Cinzel"').catch(() => {}),
-            document.fonts.load('600 18px "DM Sans"').catch(() => {}),
-            document.fonts.load('600 16px "JetBrains Mono"').catch(() => {})
+            document.fonts.load(`700 62px ${getResolvedFont('--font-cinzel', '"Cinzel"')}`).catch(() => {}),
+            document.fonts.load(`600 18px ${getResolvedFont('--font-dm-sans', '"DM Sans"')}`).catch(() => {}),
+            document.fonts.load(`600 16px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono"')}`).catch(() => {})
           ]),
           new Promise((r) => setTimeout(r, 900))
         ])

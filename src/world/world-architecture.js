@@ -6,6 +6,8 @@ import {
   compilePortalTexture,
   compileSculptedBookcaseBay,
   createAntiqueFloorTex,
+  createLeatherBlotterPBR,
+  createWalnutGrainPBR,
   makeSoftGlowTexture,
   sliceBookcasePanelTexture,
 } from './world-textures';
@@ -208,7 +210,7 @@ function createCandleFlameShader(disposables) {
       void main() {
         float x = (vUv.x - 0.5) * 2.0;
         float y = vUv.y;
-        float taper = sin(clamp(y, 0.0, 1.0) * 3.14159) * pow(1.0 - y * 0.62, 0.72);
+        float taper = sin(clamp(y, 0.0, 1.0) * 3.14159) * pow(max(0.0, 1.0 - y * 0.62), 0.72);
         float d = abs(x) / max(0.001, taper * 0.92);
         float body = smoothstep(1.05, 0.12, d) * smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.80, y);
         float core = smoothstep(0.60, 0.0, length(vec2(x * 1.45, (y - 0.30) * 1.75)));
@@ -263,18 +265,18 @@ function buildWroughtIronTorch(ironMat, woodMat, flameMat, warmGlowTex, disposab
   ], 10);
   const cup = new THREE.Mesh(cupGeo, ironMat);
 
-  // Live crossed-plane 3D GLSL torch flame!
-  const flameGeo = new THREE.PlaneGeometry(0.32, 0.62, 1, 6);
-  flameGeo.translate(0, 0.31, 0);
+  // Live crossed-plane 3D GLSL torch flame (sized leanly to prevent overdraw inside the narrow well!)
+  const flameGeo = new THREE.PlaneGeometry(0.28, 0.54, 1, 4);
+  flameGeo.translate(0, 0.27, 0);
   const f1 = new THREE.Mesh(flameGeo, flameMat); f1.position.set(0, 0.42, 0);
   const f2 = new THREE.Mesh(flameGeo, flameMat); f2.position.set(0, 0.42, 0); f2.rotation.y = Math.PI / 2;
 
   const haloMat = new THREE.SpriteMaterial({
-    map: warmGlowTex, color: 0xffb858, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false,
+    map: warmGlowTex, color: 0xffb858, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const halo = new THREE.Sprite(haloMat);
-  halo.position.set(0, 0.68, 0);
-  halo.scale.set(2.35, 2.35, 1);
+  halo.position.set(0, 0.66, 0);
+  halo.scale.set(1.45, 1.45, 1);
 
   torchPivot.add(handle, cup, f1, f2, halo);
   grp.add(plate, arm, torchPivot);
@@ -381,8 +383,28 @@ export function buildWorldArchitecture(renderer, disposables) {
   const studyGrp = new THREE.Group();
   studyGrp.position.copy(WORLD_ANCHORS.desk);
 
-  const walnutMat = new THREE.MeshStandardMaterial({ color: 0x3a281b, map: oakFloorTex, roughness: 0.70, metalness: 0.06 });
-  const blotterMat = new THREE.MeshStandardMaterial({ color: 0x100d0b, roughness: 0.88, metalness: 0.03 });
+  const walnutPBR = createWalnutGrainPBR(renderer, 2, 1);
+  const blotterPBR = createLeatherBlotterPBR(renderer);
+  disposables.push(walnutPBR.map, walnutPBR.normalMap, blotterPBR.map, blotterPBR.normalMap);
+
+  const walnutMat = new THREE.MeshStandardMaterial({
+    color: 0xc29e7e,
+    map: walnutPBR.map,
+    normalMap: walnutPBR.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.62,
+    metalness: 0.06,
+  });
+  const blotterSideMat = new THREE.MeshStandardMaterial({ color: 0x17110d, roughness: 0.88, metalness: 0.04 });
+  const blotterMat = new THREE.MeshStandardMaterial({
+    color: 0xd8c8b6,
+    map: blotterPBR.map,
+    normalMap: blotterPBR.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.80,
+    metalness: 0.05,
+  });
+  disposables.push(blotterSideMat);
   const studyWallMat = new THREE.MeshBasicMaterial({ color: 0x2a1c14, fog: true });
   const studyRugMat = new THREE.MeshBasicMaterial({ color: 0x4a201b, fog: true });
   const stoneRevealMat = new THREE.MeshBasicMaterial({ color: 0x38424f, side: THREE.DoubleSide, fog: true });
@@ -415,7 +437,10 @@ export function buildWorldArchitecture(renderer, disposables) {
   });
   studyGrp.add(tabletop, apron);
 
-  const blotter = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.034, 5.85), blotterMat);
+  const blotter = new THREE.Mesh(
+    new THREE.BoxGeometry(9.4, 0.034, 5.85),
+    [blotterSideMat, blotterSideMat, blotterMat, blotterSideMat, blotterSideMat, blotterSideMat]
+  );
   blotter.position.set(0, 0.017, 0);
   studyGrp.add(blotter);
 
@@ -563,10 +588,11 @@ export function buildWorldArchitecture(renderer, disposables) {
   curbInnerMesh.position.set(24.0, -5.92, -5.8);
   courtyardGrp.add(curbRimMesh, curbInnerMesh);
 
+  // Subtle perimeter rim glow ring (leaves the well center crystal-clear -> zero fullscreen additive overdraw!)
   const vaultGlowMat = new THREE.MeshBasicMaterial({
-    map: warmGlowTex, color: 0xffb84a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    color: 0xffb84a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide,
   });
-  const vaultMouthGlow = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 11.0), vaultGlowMat);
+  const vaultMouthGlow = new THREE.Mesh(new THREE.RingGeometry(4.35, 5.05, 32), vaultGlowMat);
   vaultMouthGlow.rotation.x = -Math.PI / 2;
   vaultMouthGlow.position.set(24.0, -5.96, -5.8);
   courtyardGrp.add(vaultMouthGlow);
@@ -610,7 +636,7 @@ export function buildWorldArchitecture(renderer, disposables) {
     // Point forged torch bracket cleanly inward toward the center of the stone well!
     torch.grp.lookAt(0, ry, 0);
     shaftGrp.add(torch.grp);
-    candleHalos.push({ sp: torch.halo, phase: i * 1.45, baseOpacity: 0.68 });
+    candleHalos.push({ sp: torch.halo, phase: i * 1.45, baseOpacity: 0.50 });
   }
   courtyardGrp.add(shaftGrp);
 
@@ -815,15 +841,23 @@ export function buildWorldArchitecture(renderer, disposables) {
   archiveGrp.add(archRug);
   disposables.push(archRugGeo, archRugMat);
 
-  // Carved mahogany secret doorway lintel & jamb casing right behind the swinging bookcases (eliminates upper gap!)
+  // Carved mahogany secret doorway lintel & jamb casing right behind the swinging bookcases (warmed for crisp contrast beside gold tabs!)
+  const passJambMat = new THREE.MeshStandardMaterial({
+    color: 0x8f6242,
+    map: walnutPBR.map,
+    normalMap: walnutPBR.normalMap,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.60,
+    metalness: 0.08,
+  });
   const passLintelGeo = new THREE.BoxGeometry(10.8, 1.4, 0.72);
-  const passLintel = new THREE.Mesh(passLintelGeo, darkWoodMat);
+  const passLintel = new THREE.Mesh(passLintelGeo, passJambMat);
   passLintel.position.set(0, 5.45, -7.05);
   const passJambGeo = new THREE.BoxGeometry(0.45, 9.6, 0.72);
-  const passJambL = new THREE.Mesh(passJambGeo, darkWoodMat); passJambL.position.set(-5.05, 1.35, -7.05);
-  const passJambR = new THREE.Mesh(passJambGeo, darkWoodMat); passJambR.position.set(5.05, 1.35, -7.05);
+  const passJambL = new THREE.Mesh(passJambGeo, passJambMat); passJambL.position.set(-5.05, 1.35, -7.05);
+  const passJambR = new THREE.Mesh(passJambGeo, passJambMat); passJambR.position.set(5.05, 1.35, -7.05);
   archiveGrp.add(passLintel, passJambL, passJambR);
-  disposables.push(passLintelGeo, passJambGeo);
+  disposables.push(passJambMat, passLintelGeo, passJambGeo);
 
   const libCeilBack = new THREE.Mesh(new THREE.PlaneGeometry(21.0, 10.0), ceilingMat);
   libCeilBack.rotation.x = Math.PI / 2;
@@ -878,13 +912,29 @@ export function buildWorldArchitecture(renderer, disposables) {
   archiveGrp.add(secretDoorR);
 
   const tableGeo = new THREE.BoxGeometry(11.2, 0.36, 4.8);
-  const tableMat = new THREE.MeshStandardMaterial({ color: 0x261810, map: oakFloorTex, roughness: 0.72, metalness: 0.06 });
+  const tableMat = new THREE.MeshStandardMaterial({
+    color: 0x7b563c,
+    map: walnutPBR.map,
+    normalMap: walnutPBR.normalMap,
+    normalScale: new THREE.Vector2(0.52, 0.52),
+    roughness: 0.60,
+    metalness: 0.06,
+  });
   const archiveTable = new THREE.Mesh(tableGeo, tableMat);
   archiveTable.position.set(0, -2.55, 0.2);
   const archLegGeo = new THREE.BoxGeometry(0.46, 0.9, 4.0);
   const aLegL = new THREE.Mesh(archLegGeo, tableMat); aLegL.position.set(-4.5, -3.05, 0.2);
   const aLegR = new THREE.Mesh(archLegGeo, tableMat); aLegR.position.set(4.5, -3.05, 0.2);
-  archiveGrp.add(archiveTable, aLegL, aLegR);
+  // Subtle warm candlelit wood catch-light beneath the folio's brass purse feet (grounds the folio onto the mahogany table!)
+  const archTableGlowGeo = new THREE.PlaneGeometry(9.2, 4.2);
+  const archTableGlowMat = new THREE.MeshBasicMaterial({
+    map: warmGlowTex, color: 0xdca058, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const archTableGlow = new THREE.Mesh(archTableGlowGeo, archTableGlowMat);
+  archTableGlow.rotation.x = -Math.PI / 2;
+  archTableGlow.position.set(0, -2.365, 0.25);
+  archiveGrp.add(archiveTable, aLegL, aLegR, archTableGlow);
+  disposables.push(archTableGlowGeo, archTableGlowMat);
 
   const moteCount = 56;
   const motePos = new Float32Array(moteCount * 3);
@@ -1030,21 +1080,7 @@ export function buildWorldArchitecture(renderer, disposables) {
     ]);
 
     const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-
-    if (walnutRes?.img) {
-      const tWalnut = new THREE.Texture(walnutRes.img);
-      tWalnut.colorSpace = THREE.SRGBColorSpace;
-      tWalnut.anisotropy = maxAniso;
-      tWalnut.needsUpdate = true;
-      walnutMat.map = tWalnut;
-      walnutMat.color.setHex(0xdcc9b2);
-      walnutMat.needsUpdate = true;
-
-      richMahoganyMat.map = tWalnut;
-      richMahoganyMat.color.setHex(0x523420);
-      richMahoganyMat.needsUpdate = true;
-      disposables.push(tWalnut);
-    }
+    void walnutRes; // Study tabletop & Archive furniture now use dedicated seamless walnutPBR + blotterPBR!
 
     if (winRes?.img) {
       const tWin = compilePortalTexture(winRes.img, 'window', renderer);
@@ -1100,13 +1136,13 @@ export function buildWorldArchitecture(renderer, disposables) {
       tFull.anisotropy = maxAniso;
       tFull.needsUpdate = true;
       bookFullMat.map = tFull;
-      bookFullMat.color.setHex(0xdcc9b4);
+      bookFullMat.color.setHex(0x8c7864);
       bookFullMat.needsUpdate = true;
 
       const tL0 = sliceBookcasePanelTexture(bookRes.img, 0.00, 0.25, renderer);
       const tR0 = sliceBookcasePanelTexture(bookRes.img, 0.75, 1.00, renderer);
-      bookOuterLMat.map = tL0; bookOuterLMat.color.setHex(0xdcc9b4); bookOuterLMat.needsUpdate = true;
-      bookOuterRMat.map = tR0; bookOuterRMat.color.setHex(0xdcc9b4); bookOuterRMat.needsUpdate = true;
+      bookOuterLMat.map = tL0; bookOuterLMat.color.setHex(0x96806b); bookOuterLMat.needsUpdate = true;
+      bookOuterRMat.map = tR0; bookOuterRMat.color.setHex(0x96806b); bookOuterRMat.needsUpdate = true;
 
       // Sculpted 3D Relief PBR Swinging Center Bookcase Doors matching the outer bays 100% seamlessly!
       const sculptL = compileSculptedBookcaseBay(bookRes.img, 0.25, 0.50, bayW, bayH, renderer);
@@ -1116,10 +1152,10 @@ export function buildWorldArchitecture(renderer, disposables) {
         map: sculptL.map,
         normalMap: sculptL.normalMap,
         normalScale: new THREE.Vector2(1.45, 1.45),
-        color: 0xf6e6d2,
-        emissive: new THREE.Color(0x362010),
+        color: 0xdac8b4,
+        emissive: new THREE.Color(0x301b0c),
         emissiveMap: sculptL.map,
-        emissiveIntensity: 0.64,
+        emissiveIntensity: 0.44,
         roughness: 0.72,
         metalness: 0.10,
       });
@@ -1127,10 +1163,10 @@ export function buildWorldArchitecture(renderer, disposables) {
         map: sculptR.map,
         normalMap: sculptR.normalMap,
         normalScale: new THREE.Vector2(1.45, 1.45),
-        color: 0xf6e6d2,
-        emissive: new THREE.Color(0x362010),
+        color: 0xdac8b4,
+        emissive: new THREE.Color(0x301b0c),
         emissiveMap: sculptR.map,
-        emissiveIntensity: 0.64,
+        emissiveIntensity: 0.44,
         roughness: 0.72,
         metalness: 0.10,
       });
@@ -1215,7 +1251,8 @@ export function buildWorldArchitecture(renderer, disposables) {
     candleFlame.uniforms.uTime.value = timeSec;
 
     // 1. Roofed Study Room & Single True 3D Gothic Arched Swinging Window!
-    studyGrp.visible = camPos.y < 14 && camPos.y > -8 && camPos.x < 30;
+    // Cull early once outside in the Courtyard / diving into the well so Study doesn't overlap well frames.
+    studyGrp.visible = camPos.y < 14 && camPos.y > -5.5 && camPos.x < 18.5;
     windowWallGrp.visible = studyGrp.visible && camPos.x < 18.0;
     if (studyGrp.visible) {
       lampPoolMat.opacity = 0.25 + Math.sin(timeSec * 8.2) * 0.03 + Math.sin(timeSec * 17.0) * 0.015;
@@ -1236,10 +1273,11 @@ export function buildWorldArchitecture(renderer, disposables) {
     // 2. Courtyard + Mechanical Splitting Stone Vault Doors + Low Drifting Storm Mist!
     courtyardGrp.visible = camPos.y < 14 && camPos.y > -25 && camPos.x > -4;
     shaftGrp.visible = courtyardGrp.visible && camPos.y > -20.4 && (vaultOpen > 0.02 || camPos.y < -4.5);
-    if (courtyardGrp.visible && camPos.y > -7.2) {
-      for (let i = 0; i < courtMists.length; i++) {
-        const cm = courtMists[i];
-        cm.mesh.visible = vaultOpen < 0.35;
+    const inCourtyardTop = courtyardGrp.visible && camPos.y > -5.4;
+    for (let i = 0; i < courtMists.length; i++) {
+      const cm = courtMists[i];
+      cm.mesh.visible = inCourtyardTop && vaultOpen < 0.35;
+      if (cm.mesh.visible) {
         cm.mesh.position.x = cm.baseX + Math.sin(timeSec * 0.24 + cm.ph) * 1.4;
         cm.mesh.position.z = cm.baseZ + Math.cos(timeSec * 0.19 + cm.ph) * 1.1;
       }
@@ -1275,11 +1313,11 @@ export function buildWorldArchitecture(renderer, disposables) {
     }
 
     vaultMouthGlow.visible = vaultOpen > 0.04;
-    vaultGlowMat.opacity = clamp((vaultOpen - 0.04) * 0.72, 0, 0.58) * (0.9 + Math.sin(timeSec * 4.5) * 0.10);
+    vaultGlowMat.opacity = clamp((vaultOpen - 0.04) * 0.28, 0, 0.24) * (0.9 + Math.sin(timeSec * 4.5) * 0.10);
 
     // 3. Underground Archive Vault + Unified Sculpted 3D Swinging Bookcase Doors!
-    // Cull Archive behind the wall once deeply inside the Parlor to cut draw calls & boost Mirror FPS!
-    archiveGrp.visible = camPos.y < -6.0 && camPos.z > -24.2;
+    // Pre-warm Archive as soon as the stone vault doors begin parting so diving into the well never hitches at y = -6.0!
+    archiveGrp.visible = (vaultOpen > 0.01 || camPos.y < -5.2) && camPos.z > -24.2;
     const swingAngle = bookcaseOpen * 1.66;
     secretDoorL.rotation.y = swingAngle;
     secretDoorR.rotation.y = -swingAngle;
@@ -1303,7 +1341,7 @@ export function buildWorldArchitecture(renderer, disposables) {
       h.sp.material.opacity = base + Math.sin(timeSec * 6.8 + h.phase) * 0.09 + Math.sin(timeSec * 14.3 + h.phase) * 0.04;
     }
 
-    rainLines.visible = courtyardGrp.visible && camPos.y > -7.2;
+    rainLines.visible = inCourtyardTop;
     if (rainLines.visible) {
       const arr = rainGeo.attributes.position.array;
       for (let i = 0; i < rainCount; i++) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, getResolvedFont } from '@/engine/shared/canvas-utils';
 
 /* =========================================================================
    4. HIGH-CRAFT PBR TEXTURE COMPILERS FOR VICTORIAN FOUNTAIN PEN
@@ -168,7 +168,7 @@ function createEngravedNibTextures(renderer) {
       ctx.quadraticCurveTo(w * 0.5 + dir * 88, h * 0.62, w * 0.5 + dir * 68, h * 0.84);
       ctx.stroke();
     });
-    ctx.font = '600 42px "Cinzel", Georgia, serif';
+    ctx.font = `600 42px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('14K', w * 0.5, h * 0.72);
   };

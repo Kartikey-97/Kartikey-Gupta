@@ -150,6 +150,14 @@ export function mountContactEngine(sectionEl) {
   glassMesh.position.set(0, -0.01, -0.012);
   turnGroup.add(glassMesh);
 
+  // Realistic 3D GLSL liquid-mercury ripple / vapor / caustic / breath waiting overlay (hidden when idle!)
+  if (typeof glassEngine.mountDiviningOverlay === 'function') {
+    const divMesh = glassEngine.mountDiviningOverlay(glassGeo);
+    divMesh.position.set(0, -0.01, -0.010);
+    divMesh.renderOrder = 1;
+    turnGroup.add(divMesh);
+  }
+
   const textAnchor = new THREE.Object3D();
   textAnchor.position.set(0, -0.01, 0.004);
   turnGroup.add(textAnchor);
@@ -698,6 +706,9 @@ export function mountContactEngine(sectionEl) {
     glassFrameToggle = (glassFrameToggle + 1) % 3;
     if (hiRate ? (glassFrameToggle & 1) === 0 : glassFrameToggle === 0) {
       glassEngine.update(t, hiRate ? dt * 2 : dt * 3);
+    }
+    if (typeof glassEngine.syncDiviningOverlay === 'function') {
+      glassEngine.syncDiviningOverlay(t);
     }
 
     // Pause monocle auto-hide countdown while the user is dragging or inspecting the side/back!

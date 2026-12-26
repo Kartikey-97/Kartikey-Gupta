@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas, createRNG } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, createRNG, getResolvedFont } from '@/engine/shared/canvas-utils';
 
 /* =========================================================================
    6. DEEP SMOKED-OBSIDIAN MERCURY GLASS VISUAL ENGINE
@@ -120,28 +120,13 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
 
   let wasDivining = false;
   let diviningBag = [];
+  let diviningOverlayMesh = null;
+  let diviningUniforms = null;
 
-  const constellationRng = createRNG(7723);
-  const constellationNodes = Array.from({ length: 13 }, (_, i) => {
-    const a = (i / 13) * Math.PI * 2 + constellationRng() * 0.4;
-    const rad = 38 + constellationRng() * 145;
-    return {
-      bx: Math.cos(a) * rad,
-      by: Math.sin(a) * rad,
-      px: constellationRng() * Math.PI * 2,
-      py: constellationRng() * Math.PI * 2,
-      sx: 0.65 + constellationRng() * 0.7,
-      sy: 0.55 + constellationRng() * 0.7,
-      amp: 14 + constellationRng() * 18,
-      r: 2.0 + constellationRng() * 2.8,
-      bright: i % 3 === 0,
-    };
-  });
-
-  // Shuffled-bag picker: 1 distinct visual per question, cycling cleanly through all 8 with zero repeats!
+  // Shuffled-bag picker across 4 realistic antique smoked-glass optical phenomena (zero repeats back-to-back!)
   function pickNextDiviningVisual(lastIdx) {
     if (diviningBag.length === 0) {
-      diviningBag = [0, 1, 2, 3, 4, 5, 6, 7];
+      diviningBag = [0, 1, 2, 3];
       for (let i = diviningBag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = diviningBag[i];
@@ -158,427 +143,190 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
   }
 
   /**
-   * 8 Distinct Victorian / LOTM Procedural Silver-and-Gold Waiting Visuals
-   * Rendered directly inside the smoked mercury mirror glass while awaiting /api/arrodes
-   * (zero text, zero shadowBlur, silky 30+ fps even on MacBook Air / Safari!)
+   * Realistic 3D GLSL Antique Silver-Glass Waiting Overlay (1 tiny draw call; hidden when idle!)
+   *  Mode 0: 3D normal-mapped Liquid Mercury Ripples (candlelight specular + Fresnel rim)
+   *  Mode 1: Domain-warped Silver Vapor Plume drifting beneath smoked glass
+   *  Mode 2: Moving Parlor Candlelight Caustic & Liquid-Glass Sheen Sweep
+   *  Mode 3: Soft Condensing Silver Breath Fog & Gentle Rim Thaw
    */
-  function drawDiviningVisual(idx, t, alpha) {
-    if (alpha <= 0.01) return;
-    const cx = W * 0.5;
-    const cy = H * 0.485;
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+  function mountDiviningOverlay(geometry) {
+    diviningUniforms = {
+      uTime: { value: 0 },
+      uFade: { value: 0 },
+      uMode: { value: 0 },
+      uLightDir: { value: new THREE.Vector3(-0.38, 0.56, 0.74).normalize() },
+    };
 
-    // Subtle atmospheric depth behind every visual so it emerges organically from the glass
-    const backHalo = ctx.createRadialGradient(cx, cy, 8, cx, cy, 225);
-    backHalo.addColorStop(0.0, 'rgba(214, 224, 240, 0.11)');
-    backHalo.addColorStop(0.45, 'rgba(198, 172, 118, 0.055)');
-    backHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = backHalo;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 225, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (idx === 0) {
-      // 0: Liquid Mercury Ripples — undulating concentric quicksilver waves
-      ctx.translate(cx, cy);
-      for (let w = 0; w < 5; w++) {
-        const p = (t * 0.48 + w / 5) % 1;
-        const rad = 22 + p * 186;
-        const waveA = Math.sin(p * Math.PI) * 0.78;
-        ctx.beginPath();
-        const steps = 60;
-        for (let s = 0; s <= steps; s++) {
-          const ang = (s / steps) * Math.PI * 2;
-          const wobble = Math.sin(ang * 5 + t * 2.8 + w * 1.4) * (4.5 * p) + Math.cos(ang * 3 - t * 2.1) * (3.2 * p);
-          const rx = Math.cos(ang) * (rad + wobble);
-          const ry = Math.sin(ang) * (rad + wobble);
-          if (s === 0) ctx.moveTo(rx, ry);
-          else ctx.lineTo(rx, ry);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: diviningUniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      vertexShader: /* glsl */ `
+        precision highp float;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
-        ctx.closePath();
-        ctx.strokeStyle = `rgba(176, 196, 224, ${(waveA * 0.24).toFixed(3)})`;
-        ctx.lineWidth = 8.5;
-        ctx.stroke();
-        ctx.strokeStyle = w % 2 === 0
-          ? `rgba(232, 240, 250, ${(waveA * 0.85).toFixed(3)})`
-          : `rgba(236, 206, 142, ${(waveA * 0.75).toFixed(3)})`;
-        ctx.lineWidth = 2.0;
-        ctx.stroke();
-      }
-      // Gleaming central quicksilver drop
-      const dropR = 12 + Math.sin(t * 4.2) * 3.5;
-      const dropG = ctx.createRadialGradient(-3, -3, 1, 0, 0, dropR);
-      dropG.addColorStop(0, '#ffffff');
-      dropG.addColorStop(0.5, '#cdd9ea');
-      dropG.addColorStop(1, 'rgba(130, 150, 180, 0)');
-      ctx.fillStyle = dropG;
-      ctx.beginPath();
-      ctx.arc(0, 0, dropR, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (idx === 1) {
-      // 1: Seer's Celestial Astrolabe — counter-rotating antique brass & silver graduated rings
-      ctx.translate(cx, cy);
-      // Outer graduated ring
-      ctx.save();
-      ctx.rotate(t * 0.34);
-      ctx.strokeStyle = 'rgba(222, 192, 130, 0.58)';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.arc(0, 0, 178, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2;
-        const major = i % 3 === 0;
-        const r0 = major ? 164 : 170;
-        ctx.strokeStyle = major ? 'rgba(244, 218, 156, 0.78)' : 'rgba(202, 214, 230, 0.36)';
-        ctx.lineWidth = major ? 2.1 : 1.1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
-        ctx.lineTo(Math.cos(a) * 178, Math.sin(a) * 178);
-        ctx.stroke();
-      }
-      ctx.restore();
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uFade;
+        uniform float uMode;
+        uniform vec3 uLightDir;
 
-      // Middle counter-rotating silver ecliptic ring + orbiting moon bead
-      ctx.save();
-      ctx.rotate(-t * 0.62);
-      ctx.strokeStyle = 'rgba(218, 228, 242, 0.66)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 134, 118, 0.25, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(228, 198, 138, 0.34)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 96, 0, Math.PI * 2);
-      ctx.stroke();
-      // Orbiting silver moon bead
-      const mAng = t * 1.4;
-      const mx = Math.cos(mAng) * 134;
-      const my = Math.sin(mAng) * 118;
-      ctx.fillStyle = '#f8efd6';
-      ctx.beginPath();
-      ctx.arc(mx, my, 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
 
-      // Inner 8-point compass star
-      ctx.save();
-      ctx.rotate(t * 0.85);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const len = i % 2 === 0 ? 74 : 44;
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(244, 218, 158, 0.85)' : 'rgba(208, 222, 240, 0.56)';
-        ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#fff3d6';
-      ctx.beginPath();
-      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else if (idx === 2) {
-      // 2: Astral Constellation Web — drifting star nodes connecting with luminous silver filaments
-      ctx.translate(cx, cy);
-      const pts = constellationNodes.map((n) => ({
-        x: n.bx + Math.cos(t * n.sx + n.px) * n.amp,
-        y: n.by + Math.sin(t * n.sy + n.py) * n.amp,
-        r: n.r,
-        bright: n.bright,
-      }));
-      // Connect nearby stars
-      const maxDist = 148;
-      for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-          const dx = pts[i].x - pts[j].x;
-          const dy = pts[i].y - pts[j].y;
-          const d = Math.hypot(dx, dy);
-          if (d < maxDist) {
-            const fa = (1 - d / maxDist) * 0.62;
-            ctx.strokeStyle = (i + j) % 3 === 0
-              ? `rgba(238, 208, 146, ${fa.toFixed(3)})`
-              : `rgba(212, 226, 246, ${fa.toFixed(3)})`;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(pts[i].x, pts[i].y);
-            ctx.lineTo(pts[j].x, pts[j].y);
-            ctx.stroke();
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.52;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p = p * 2.04 + vec2(7.3, 13.1);
+            a *= 0.48;
           }
+          return v;
         }
-      }
-      // Draw stars + 4-point glints
-      for (let i = 0; i < pts.length; i++) {
-        const p = pts[i];
-        const pulse = 0.72 + 0.28 * Math.sin(t * 3.4 + i * 1.1);
-        const sg = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, p.r * 4.5);
-        sg.addColorStop(0, p.bright ? 'rgba(255, 238, 192, 0.92)' : 'rgba(226, 238, 255, 0.85)');
-        sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        if (p.bright) {
-          const sp = 11 * pulse;
-          ctx.strokeStyle = 'rgba(255, 244, 212, 0.82)';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(p.x - sp, p.y); ctx.lineTo(p.x + sp, p.y);
-          ctx.moveTo(p.x, p.y - sp); ctx.lineTo(p.x, p.y + sp);
-          ctx.stroke();
+
+        // Physical damped concentric height-field for 3D liquid mercury ripples
+        float rippleHeight(vec2 p, float t) {
+          float h = 0.0;
+          vec2 c0 = vec2(0.0, 0.02);
+          float r0 = length(p - c0);
+          float wave0 = sin(r0 * 24.0 - t * 6.2) * exp(-r0 * 1.95);
+          float env0 = smoothstep(0.0, 0.14, r0);
+          h += wave0 * env0 * 0.85;
+
+          // Repeating second gentle mercury drop offset slightly for natural interference
+          float cycle = mod(t * 0.52, 1.0);
+          float front = cycle * 1.25;
+          float ringD = (r0 - front) * 9.0;
+          float ring = exp(-(ringD * ringD)) * (1.0 - cycle * 0.65);
+          h += sin((r0 - front) * 38.0) * ring * 0.72;
+
+          // Subtle asymmetric capillary wave from an upper-left harmonic perturbation
+          float r1 = length(p - vec2(-0.22, 0.28));
+          h += sin(r1 * 20.0 - t * 4.4) * exp(-r1 * 2.8) * 0.26;
+          // Delicate fine liquid wobble from underlying surface tension
+          h += (noise(p * 4.8 + vec2(t * 0.28, -t * 0.22)) - 0.5) * 0.08;
+          return h;
         }
-      }
-    } else if (idx === 3) {
-      // 3: Lunar Eclipse Halo — velvet obsidian moon with rotating molten-gold & silver corona
-      ctx.translate(cx, cy);
-      const moonR = 78;
-      // Rotating subtle corona filaments
-      for (let i = 0; i < 28; i++) {
-        const a = (i / 28) * Math.PI * 2 + t * 0.28;
-        const flare = 32 + Math.sin(i * 3.1 + t * 2.6) * 24 + Math.cos(i * 5.0 - t * 1.9) * 14;
-        const g = ctx.createLinearGradient(
-          Math.cos(a) * moonR, Math.sin(a) * moonR,
-          Math.cos(a) * (moonR + flare), Math.sin(a) * (moonR + flare)
-        );
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(248, 218, 146, 0.52)' : 'rgba(212, 226, 246, 0.44)');
-        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 7.5;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * (moonR - 2), Math.sin(a) * (moonR - 2));
-        ctx.lineTo(Math.cos(a) * (moonR + flare), Math.sin(a) * (moonR + flare));
-        ctx.stroke();
-      }
-      // Soft corona ring
-      const corG = ctx.createRadialGradient(0, 0, moonR * 0.92, 0, 0, moonR + 68);
-      corG.addColorStop(0.0, 'rgba(255, 232, 174, 0.88)');
-      corG.addColorStop(0.22, 'rgba(232, 192, 114, 0.40)');
-      corG.addColorStop(0.60, 'rgba(182, 200, 224, 0.12)');
-      corG.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = corG;
-      ctx.beginPath();
-      ctx.arc(0, 0, moonR + 68, 0, Math.PI * 2);
-      ctx.fill();
-      // Deep obsidian eclipse body
-      ctx.fillStyle = '#070709';
-      ctx.beginPath();
-      ctx.arc(0, 0, moonR, 0, Math.PI * 2);
-      ctx.fill();
-      // Orbiting diamond-ring glint along the rim
-      const dAng = t * 1.25 - 0.8;
-      const dx = Math.cos(dAng) * (moonR + 1);
-      const dy = Math.sin(dAng) * (moonR + 1);
-      const diaG = ctx.createRadialGradient(dx, dy, 1, dx, dy, 34);
-      diaG.addColorStop(0, '#fffdf4');
-      diaG.addColorStop(0.3, 'rgba(255, 228, 158, 0.72)');
-      diaG.addColorStop(1, 'rgba(255, 228, 158, 0)');
-      ctx.fillStyle = diaG;
-      ctx.beginPath();
-      ctx.arc(dx, dy, 34, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (idx === 4) {
-      // 4: Spirit Pendulum Divination — antique silver/gold crystal pendulum sweeping across mist arc
-      const pivX = cx;
-      const pivY = H * 0.27;
-      const rodLen = 285;
-      const swing = Math.sin(t * 2.85) * 0.44;
 
-      // Graduated arcane divination arc below
-      ctx.strokeStyle = 'rgba(224, 198, 140, 0.34)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(pivX, pivY, rodLen + 26, Math.PI * 0.5 - 0.56, Math.PI * 0.5 + 0.56);
-      ctx.stroke();
-      for (let i = -4; i <= 4; i++) {
-        const a = Math.PI * 0.5 + i * 0.125;
-        ctx.strokeStyle = i === 0 ? 'rgba(248, 222, 162, 0.72)' : 'rgba(208, 220, 236, 0.36)';
-        ctx.lineWidth = i === 0 ? 2.0 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(pivX + Math.cos(a) * (rodLen + 18), pivY + Math.sin(a) * (rodLen + 18));
-        ctx.lineTo(pivX + Math.cos(a) * (rodLen + 34), pivY + Math.sin(a) * (rodLen + 34));
-        ctx.stroke();
-      }
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          vec2 pa = vec2(p.x * 0.84, p.y); // account for oval aspect ratio
+          float r = length(p);
+          float ovalMask = smoothstep(0.99, 0.64, r);
+          if (ovalMask <= 0.002 || uFade <= 0.002) discard;
 
-      // Luminous vapor echo trail behind the swinging bob
-      for (let tr = 4; tr >= 1; tr--) {
-        const pastSw = Math.sin((t - tr * 0.045) * 2.85) * 0.44;
-        const tx = pivX + Math.sin(pastSw) * rodLen;
-        const ty = pivY + Math.cos(pastSw) * rodLen;
-        ctx.fillStyle = `rgba(226, 204, 152, ${(0.18 - tr * 0.036).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(tx, ty, 14 - tr * 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
+          float t = uTime;
+          vec3 col = vec3(0.0);
+          float alpha = 0.0;
 
-      // Delicate chain & top ring
-      const bobX = pivX + Math.sin(swing) * rodLen;
-      const bobY = pivY + Math.cos(swing) * rodLen;
-      ctx.strokeStyle = 'rgba(232, 222, 198, 0.68)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(pivX, pivY);
-      ctx.lineTo(bobX - Math.sin(swing) * 22, bobY - Math.cos(swing) * 22);
-      ctx.stroke();
-      ctx.fillStyle = '#e8cc90';
-      ctx.beginPath();
-      ctx.arc(pivX, pivY, 5, 0, Math.PI * 2);
-      ctx.fill();
+          if (uMode < 0.5) {
+            // MODE 0: TRUE 3D NORMAL-MAPPED LIQUID MERCURY RIPPLES
+            float eps = 0.012;
+            float hc = rippleHeight(pa, t);
+            float hx = rippleHeight(pa + vec2(eps, 0.0), t);
+            float hy = rippleHeight(pa + vec2(0.0, eps), t);
+            vec3 n = normalize(vec3((hc - hx) * 1.75, (hc - hy) * 1.75, 0.14));
+            vec3 v = vec3(0.0, 0.0, 1.0);
+            vec3 hVec = normalize(uLightDir + v);
+            vec3 rimL = normalize(vec3(0.62, -0.42, 0.66));
+            vec3 hRim = normalize(rimL + v);
 
-      // Faceted Victorian silver-gold crystal plumb bob
-      ctx.save();
-      ctx.translate(bobX, bobY);
-      ctx.rotate(-swing);
-      const bobGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, 44);
-      bobGlow.addColorStop(0, 'rgba(255, 236, 186, 0.45)');
-      bobGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = bobGlow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 44, 0, Math.PI * 2);
-      ctx.fill();
+            float specWarm = pow(max(0.0, dot(n, hVec)), 42.0);
+            float specBroad = pow(max(0.0, dot(n, hVec)), 8.0);
+            float specCool = pow(max(0.0, dot(n, hRim)), 28.0);
+            float fresnel = pow(max(0.0, 1.0 - max(0.0, dot(n, v))), 2.6);
+            float slope = length(n.xy);
 
-      ctx.fillStyle = '#e7eef8';
-      ctx.strokeStyle = '#e8c47a';
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(13, -4);
-      ctx.lineTo(0, 28);
-      ctx.lineTo(-13, -4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    } else if (idx === 5) {
-      // 5: Quicksilver Vortex — 3 logarithmic spiral arms of luminous mercury pearls curling inward
-      ctx.translate(cx, cy);
-      for (let arm = 0; arm < 3; arm++) {
-        const baseA = (arm / 3) * Math.PI * 2 - t * 1.15;
-        ctx.beginPath();
-        for (let s = 0; s <= 32; s++) {
-          const frac = s / 32;
-          const r = 16 + frac * 185;
-          const ang = baseA + frac * 3.1;
-          const x = Math.cos(ang) * r;
-          const y = Math.sin(ang) * r;
-          if (s === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = arm === 0 ? 'rgba(238, 206, 138, 0.34)' : 'rgba(202, 218, 240, 0.30)';
-        ctx.lineWidth = 3.0;
-        ctx.stroke();
-
-        // Swirling mercury droplets flowing inward along each arm
-        for (let k = 0; k < 12; k++) {
-          const u = ((k / 12) - (t * 0.42 % 1) + 1) % 1;
-          const r = 14 + u * 185;
-          const ang = baseA + u * 3.1;
-          const x = Math.cos(ang) * r;
-          const y = Math.sin(ang) * r;
-          const da = Math.sin(u * Math.PI) * 0.90;
-          const dr = 2.2 + (1 - u) * 3.8;
-          ctx.fillStyle = k % 3 === 0
-            ? `rgba(250, 224, 162, ${da.toFixed(3)})`
-            : `rgba(228, 238, 252, ${da.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(x, y, dr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      const coreG = ctx.createRadialGradient(0, 0, 1, 0, 0, 28);
-      coreG.addColorStop(0, '#ffffff');
-      coreG.addColorStop(0.45, 'rgba(244, 218, 160, 0.65)');
-      coreG.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = coreG;
-      ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (idx === 6) {
-      // 6: Crystalline Frost Filigree — 6-fold Victorian frost & gold dendrites crystallizing outward
-      ctx.translate(cx, cy);
-      const grow = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.1 - Math.PI * 0.5));
-      ctx.rotate(t * 0.18);
-      for (let i = 0; i < 6; i++) {
-        ctx.save();
-        ctx.rotate((i / 6) * Math.PI * 2);
-        const len = 175 * grow;
-        ctx.strokeStyle = 'rgba(222, 234, 248, 0.72)';
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(len, 0);
-        ctx.stroke();
-
-        // Symmetrical secondary filigree branches
-        for (let b = 1; b <= 3; b++) {
-          const pos = len * (b * 0.27);
-          const bLen = (48 - b * 9) * smoothstep(b * 0.22, 0.95, grow);
-          if (bLen > 1) {
-            ctx.strokeStyle = b === 2 ? 'rgba(240, 210, 144, 0.70)' : 'rgba(206, 222, 242, 0.56)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(pos, 0);
-            ctx.lineTo(pos + bLen * 0.62, -bLen * 0.76);
-            ctx.moveTo(pos, 0);
-            ctx.lineTo(pos + bLen * 0.62, bLen * 0.76);
-            ctx.stroke();
+            // Darken wave troughs slightly and glint molten silver/warm candle on crests!
+            vec3 silverCol = vec3(0.82, 0.86, 0.92);
+            vec3 candleCol = vec3(1.0, 0.89, 0.68);
+            float trough = clamp(-hc * 0.85, 0.0, 1.0);
+            col = mix(vec3(0.05, 0.055, 0.068), silverCol, slope * 0.72 + fresnel * 0.46);
+            col += candleCol * (specWarm * 1.25 + specBroad * 0.24);
+            col += vec3(0.76, 0.84, 0.96) * specCool * 0.62;
+            col *= (1.0 - trough * 0.35);
+            alpha = clamp(slope * 0.56 + specWarm * 0.92 + specCool * 0.52 + fresnel * 0.28 + trough * 0.24, 0.0, 0.92);
+          } else if (uMode < 1.5) {
+            // MODE 1: VOLUMETRIC SILVER VAPOR / INK-IN-GLASS PLUME
+            vec2 q = pa * 2.15;
+            float w1 = fbm(q + vec2(t * 0.18, -t * 0.34));
+            float w2 = fbm(q * 1.35 + vec2(-w1 * 1.4 - t * 0.12, w1 * 1.1 - t * 0.42));
+            float plume = smoothstep(0.32, 0.86, w2);
+            float centerPull = exp(-dot(pa, pa) * 2.2);
+            float mist = plume * (0.38 + 0.62 * centerPull);
+            vec3 base = mix(vec3(0.56, 0.62, 0.72), vec3(0.95, 0.89, 0.76), smoothstep(0.42, 0.90, w1 * 0.6 + w2 * 0.5));
+            col = base * (0.78 + centerPull * 0.45);
+            alpha = mist * 0.72;
+          } else if (uMode < 2.5) {
+            // MODE 2: WARM PARLOR CANDLELIGHT CAUSTICS & GLASS SHEEN SWEEP
+            vec2 uv1 = pa * 2.8 + vec2(t * 0.24, -t * 0.16);
+            vec2 uv2 = pa * 3.4 + vec2(-t * 0.20, t * 0.22);
+            float n1 = fbm(uv1);
+            float n2 = fbm(uv2 + n1 * 0.9);
+            float caustic = pow(max(0.0, 1.0 - abs(n1 - n2) * 3.2), 3.4);
+            // Slow sweeping warm candle reflection across dark beveled glass
+            float sweepPos = sin(t * 0.85) * 0.65;
+            float sweepD = (p.x + p.y * 0.42 - sweepPos) * 2.4;
+            float sweep = exp(-(sweepD * sweepD));
+            vec3 warm = vec3(0.98, 0.84, 0.58);
+            vec3 silver = vec3(0.76, 0.82, 0.92);
+            col = mix(silver * 0.68, warm, sweep * 0.62 + caustic * 0.35);
+            alpha = (caustic * 0.52 + sweep * 0.22) * (0.55 + 0.45 * exp(-r * r * 1.4));
+          } else {
+            // MODE 3: CONDENSING SILVER BREATH & SLOW THAW
+            float pulse = 0.72 + 0.28 * sin(t * 1.55);
+            float radial = exp(-dot(pa, pa) * (1.85 - pulse * 0.45));
+            float grain = fbm(pa * 5.2 + vec2(t * 0.08, -t * 0.06));
+            float fine = noise(pa * 18.0 + vec2(0.0, -t * 0.14));
+            float breath = radial * (0.52 + 0.48 * grain) * (0.86 + 0.14 * fine);
+            vec3 fogCol = mix(vec3(0.70, 0.75, 0.83), vec3(0.92, 0.89, 0.82), radial * 0.65);
+            col = fogCol * (0.75 + 0.25 * grain);
+            alpha = breath * 0.68;
           }
-        }
-        // Tip diamond glint
-        ctx.fillStyle = 'rgba(248, 242, 224, 0.84)';
-        ctx.beginPath();
-        ctx.arc(len, 0, 3.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      // Subtle hexagonal core frame
-      ctx.strokeStyle = 'rgba(238, 208, 146, 0.62)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (let i = 0; i <= 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const r = 34 * grow + 8;
-        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      ctx.stroke();
-    } else {
-      // 7: Door of Light Portals — infinite breathing nested silver-gold diamond & octagram gates
-      ctx.translate(cx, cy);
-      for (let p = 0; p < 5; p++) {
-        const phase = (t * 0.52 + p / 5) % 1;
-        const size = 24 + Math.pow(phase, 1.35) * 195;
-        const pa = Math.sin(phase * Math.PI) * 0.82;
-        ctx.save();
-        ctx.rotate((p % 2 === 0 ? 1 : -1) * (0.18 * phase) + (p % 2 === 0 ? 0 : Math.PI * 0.25));
-        ctx.strokeStyle = p % 2 === 0
-          ? `rgba(244, 218, 158, ${pa.toFixed(3)})`
-          : `rgba(216, 230, 248, ${(pa * 0.85).toFixed(3)})`;
-        ctx.lineWidth = 2.0 + (1 - phase) * 1.4;
-        ctx.beginPath();
-        ctx.moveTo(0, -size * 1.15);
-        ctx.lineTo(size * 0.86, 0);
-        ctx.lineTo(0, size * 1.15);
-        ctx.lineTo(-size * 0.86, 0);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.restore();
-      }
-      const centerG = ctx.createRadialGradient(0, 0, 2, 0, 0, 42);
-      centerG.addColorStop(0, 'rgba(255, 246, 218, 0.72)');
-      centerG.addColorStop(0.5, 'rgba(222, 194, 134, 0.24)');
-      centerG.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = centerG;
-      ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
-      ctx.fill();
-    }
 
-    ctx.restore();
+          gl_FragColor = vec4(col, clamp(alpha * ovalMask * uFade, 0.0, 0.94));
+        }
+      `,
+    });
+
+    diviningOverlayMesh = new THREE.Mesh(geometry, mat);
+    diviningOverlayMesh.visible = false;
+    return diviningOverlayMesh;
+  }
+
+  function syncDiviningOverlay(nowSec) {
+    if (!diviningOverlayMesh || !diviningUniforms) return;
+    const active = state.diviningFade > 0.008 && state.nauseaLevel < 0.2;
+    diviningOverlayMesh.visible = active;
+    if (!active) return;
+    diviningUniforms.uTime.value = Math.max(0, nowSec - state.diviningStartSec);
+    diviningUniforms.uFade.value = smoothstep(0, 1, state.diviningFade);
+    diviningUniforms.uMode.value = Math.max(0, state.diviningVisualIdx);
+    diviningUniforms.uLightDir.value.set(
+      lerp(-0.55, 0.55, state.cursorNx),
+      lerp(0.68, 0.18, state.cursorNy),
+      0.74
+    ).normalize();
   }
 
   function drawGlassReplyText(dt) {
@@ -604,32 +352,42 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
       return;
     }
 
-    const len = text.length;
-    const isLore = state.replyTone === 'lore' || state.replyTone === 'golden' || state.replyTone === 'adam';
-    const fontSize = len > 300 ? 28 : len > 220 ? 32 : len > 155 ? 36 : len > 105 ? 40 : (isLore ? 48 : 44);
-    const lineHeight = Math.round(fontSize * 1.34);
-    const maxW = 540;
+    const isItalic = state.replyTone === 'lore' || state.replyTone === 'golden';
+    const isShifted = state.replyShiftLerp > 0.15;
+    // Dynamic auto-fit picks the LARGEST crisp Cormorant Garamond size (56px -> 30px) that fits comfortably inside the smoked oval!
+    const maxW = 556;
+    const maxTotalH = lerp(610, 340, state.replyShiftLerp);
+    let fontSize = isShifted ? 46 : 56;
+    let lineHeight = Math.round(fontSize * 1.26);
+    let lines = [];
+
+    const cormorantFam = getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif');
+    const words = text.split(/\s+/);
+    while (fontSize >= 30) {
+      tctx.font = `${isItalic ? 'italic ' : ''}600 ${fontSize}px ${cormorantFam}`;
+      lineHeight = Math.round(fontSize * 1.26);
+      const trial = [];
+      let cur = '';
+      for (let i = 0; i < words.length; i++) {
+        const test = cur ? `${cur} ${words[i]}` : words[i];
+        if (tctx.measureText(test).width > maxW && cur) {
+          trial.push(cur);
+          cur = words[i];
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) trial.push(cur);
+      lines = trial;
+      if (lines.length * lineHeight <= maxTotalH) break;
+      fontSize -= 2;
+    }
 
     tctx.save();
     tctx.globalAlpha = alpha;
-    tctx.font = `${state.replyTone === 'lore' || state.replyTone === 'golden' ? 'italic ' : ''}500 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+    tctx.font = `${isItalic ? 'italic ' : ''}600 ${fontSize}px ${cormorantFam}`;
     tctx.textAlign = 'center';
     tctx.textBaseline = 'middle';
-
-    // Word-wrap cleanly inside the smoked silver oval width
-    const words = text.split(/\s+/);
-    const lines = [];
-    let cur = '';
-    for (let i = 0; i < words.length; i++) {
-      const test = cur ? `${cur} ${words[i]}` : words[i];
-      if (tctx.measureText(test).width > maxW && cur) {
-        lines.push(cur);
-        cur = words[i];
-      } else {
-        cur = test;
-      }
-    }
-    if (cur) lines.push(cur);
 
     const totalH = (lines.length - 1) * lineHeight;
     const baseY = lerp(H * 0.50, H * 0.64, state.replyShiftLerp);
@@ -1080,12 +838,8 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
       drawAdamSingleEye(W * 0.5, H * 0.255, lockedOnYou ? 1.12 : 1.04, state.adamEyeOpen * blinkMult, lx, ly, lockedOnYou);
     }
 
-    // Single procedural waiting visual per query inside smoked mercury glass (smooth fade in & out!)
-    if (state.diviningFade > 0.01 && state.diviningVisualIdx >= 0 && state.nauseaLevel < 0.2) {
-      const fadeEase = smoothstep(0, 1, state.diviningFade);
-      const localT = Math.max(0, nowSec - state.diviningStartSec);
-      drawDiviningVisual(state.diviningVisualIdx, localT, fadeEase);
-    }
+    // Realistic 3D GLSL waiting overlay updates smoothly every frame via syncDiviningOverlay(nowSec)
+    syncDiviningOverlay(nowSec);
 
     // Dirty-flagged 3D in-glass typography layer (separate texture -> zero per-frame mipmap cost!)
     drawGlassReplyText(dt);
@@ -1102,7 +856,7 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     tex.needsUpdate = true;
   }
 
-  return { tex, textTex, state, update };
+  return { tex, textTex, state, update, mountDiviningOverlay, syncDiviningOverlay };
 }
 
 

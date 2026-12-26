@@ -75,8 +75,9 @@ export const STATIONS: StationMeta[] = [
     dwellEnd: 0.35,
     dwellCenter: 0.27,
     // Inside the fully roofed candlelit Victorian Study (ceiling at y = +11.6!)
-    camPos: [0.0, 10.45, 2.58],
-    lookAt: [0.0, 0.0, -0.08],
+    // Pulled slightly higher so lower-left note & right-side brass/inkwell props frame cleanly inside view.
+    camPos: [0.0, 11.15, 2.76],
+    lookAt: [0.0, 0.0, -0.06],
     fogColor: '#120b07',
     fogDensity: 0.014,
     ambientColor: '#ebd7b4',
@@ -96,8 +97,8 @@ export const STATIONS: StationMeta[] = [
     dwellStart: 0.51,
     dwellEnd: 0.58,
     dwellCenter: 0.545,
-    camPos: [24.0, -2.9, 3.4],
-    lookAt: [24.0, -2.95, -5.8],
+    camPos: [24.0, -2.55, 4.95],
+    lookAt: [24.0, -2.58, -5.8],
     fogColor: '#0b111c',
     fogDensity: 0.015,
     ambientColor: '#c9daf0',
@@ -117,8 +118,8 @@ export const STATIONS: StationMeta[] = [
     dwellStart: 0.72,
     dwellEnd: 0.80,
     dwellCenter: 0.76,
-    camPos: [24.0, -23.70, -0.35],
-    lookAt: [24.0, -25.05, -11.8],
+    camPos: [24.0, -23.70, -1.70],
+    lookAt: [24.0, -24.48, -11.8],
     fogColor: '#140c07',
     fogDensity: 0.015,
     ambientColor: '#e2c9a2',
@@ -184,9 +185,9 @@ const f0aLook = new THREE.CatmullRomCurve3(
 // so the ENTIRE candlelit walnut desk (lantern, diary, inkwell, pen) physically RISES UP smoothly from the bottom of the screen!
 const f0bPos = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(0.0, 10.45, 2.58),
-    new THREE.Vector3(0.0, 10.45, 2.58),
-    new THREE.Vector3(0.0, 10.45, 2.58),
+    new THREE.Vector3(0.0, 11.15, 2.76),
+    new THREE.Vector3(0.0, 11.15, 2.76),
+    new THREE.Vector3(0.0, 11.15, 2.76),
   ],
   false,
   'centripetal',
@@ -196,7 +197,7 @@ const f0bLook = new THREE.CatmullRomCurve3(
   [
     new THREE.Vector3(0.0, 9.60, -5.60),
     new THREE.Vector3(0.0, 4.40, -2.90),
-    new THREE.Vector3(0.0, 0.00, -0.08),
+    new THREE.Vector3(0.0, 0.00, -0.06),
   ],
   false,
   'centripetal',
@@ -206,13 +207,13 @@ const f0bLook = new THREE.CatmullRomCurve3(
 // Flight 1 -> 2 (u: 0.35 -> 0.51): Single sweeping Steadicam arc off desk -> through 3D swinging casement window -> storm!
 const f12Pos = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3( 0.0, 10.45,  2.58),
+    new THREE.Vector3( 0.0, 11.15,  2.76),
     new THREE.Vector3(-0.9,  5.60,  0.80),
     new THREE.Vector3(-0.6,  3.75, -0.55),
     new THREE.Vector3( 5.8,  2.05, -2.05),
     new THREE.Vector3(12.2,  0.35, -3.35),
     new THREE.Vector3(19.6, -2.20,  0.90),
-    new THREE.Vector3(24.0, -2.90,  3.40),
+    new THREE.Vector3(24.0, -2.55,  4.95),
   ],
   false,
   'centripetal',
@@ -220,13 +221,13 @@ const f12Pos = new THREE.CatmullRomCurve3(
 );
 const f12Look = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3( 0.0,  0.00, -0.08),
+    new THREE.Vector3( 0.0,  0.00, -0.06),
     new THREE.Vector3( 7.5,  1.20, -2.20),
     new THREE.Vector3(19.0, -1.60, -4.80),
-    new THREE.Vector3(24.0, -2.80, -5.80),
-    new THREE.Vector3(24.0, -2.85, -5.80),
-    new THREE.Vector3(24.0, -2.95, -5.80),
-    new THREE.Vector3(24.0, -2.95, -5.80),
+    new THREE.Vector3(24.0, -2.65, -5.80),
+    new THREE.Vector3(24.0, -2.60, -5.80),
+    new THREE.Vector3(24.0, -2.58, -5.80),
+    new THREE.Vector3(24.0, -2.58, -5.80),
   ],
   false,
   'centripetal',
@@ -236,13 +237,13 @@ const f12Look = new THREE.CatmullRomCurve3(
 // Flight 2 -> 3 (u: 0.58 -> 0.72): Watch Monolith levitate & stone slabs split -> seamless vertical dive down basalt shaft!
 const f23Pos = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0,  -2.90,  3.40),
-    new THREE.Vector3(24.0,  -2.45,  0.95),
+    new THREE.Vector3(24.0,  -2.55,  4.95),
+    new THREE.Vector3(24.0,  -2.35,  1.25),
     new THREE.Vector3(24.0,  -4.40, -4.40),
     new THREE.Vector3(24.0, -10.80, -5.55),
     new THREE.Vector3(24.0, -18.60, -4.10),
-    new THREE.Vector3(24.0, -22.50, -1.10),
-    new THREE.Vector3(24.0, -23.70, -0.35),
+    new THREE.Vector3(24.0, -22.50, -1.75),
+    new THREE.Vector3(24.0, -23.70, -1.70),
   ],
   false,
   'centripetal',
@@ -250,13 +251,13 @@ const f23Pos = new THREE.CatmullRomCurve3(
 );
 const f23Look = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0,  -2.95,  -5.80),
+    new THREE.Vector3(24.0,  -2.58,  -5.80),
     new THREE.Vector3(24.0,  -4.80,  -5.80),
     new THREE.Vector3(24.0, -14.80,  -6.00),
     new THREE.Vector3(24.0, -22.20,  -6.80),
-    new THREE.Vector3(24.0, -24.20, -10.40),
-    new THREE.Vector3(24.0, -24.85, -11.80),
-    new THREE.Vector3(24.0, -25.05, -11.80),
+    new THREE.Vector3(24.0, -24.05, -10.40),
+    new THREE.Vector3(24.0, -24.42, -11.80),
+    new THREE.Vector3(24.0, -24.48, -11.80),
   ],
   false,
   'centripetal',
@@ -266,7 +267,7 @@ const f23Look = new THREE.CatmullRomCurve3(
 // Flight 3 -> 4 (u: 0.80 -> 0.92): Smooth Steadicam sweep past Folio & straight between 3D swinging bookcases!
 const f34Pos = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0, -23.70,  -0.35),
+    new THREE.Vector3(24.0, -23.70,  -1.70),
     new THREE.Vector3(28.1, -22.75,  -6.20),
     new THREE.Vector3(27.7, -22.60, -11.40),
     new THREE.Vector3(24.5, -23.35, -16.80),
@@ -279,7 +280,7 @@ const f34Pos = new THREE.CatmullRomCurve3(
 );
 const f34Look = new THREE.CatmullRomCurve3(
   [
-    new THREE.Vector3(24.0, -25.05, -11.80),
+    new THREE.Vector3(24.0, -24.48, -11.80),
     new THREE.Vector3(24.2, -23.40, -19.50),
     new THREE.Vector3(24.2, -23.60, -26.00),
     new THREE.Vector3(24.4, -23.90, -32.00),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas, loadFirstImage } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, loadFirstImage, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { attachStageVisibility, disposeThreeStage } from '@/engine/shared/stage-lifecycle';
 import { soundscape } from '@/engine/shared/soundscape';
 import { PROJECT_ARTIFACTS as ARTIFACTS } from '@/content/projects';
@@ -57,12 +57,6 @@ export function mountProjectsEngine(sectionEl) {
   const exhibitViewport = document.getElementById('exhibitViewport');
   const exhibitCaption = document.getElementById('exhibitCaption');
   const exhibitNote = document.getElementById('exhibitNote');
-  const exhibitImagePicker = document.getElementById('exhibitImagePicker');
-
-  const urlBar = document.getElementById('urlBar');
-  const urlInput = document.getElementById('urlInput');
-  const urlCancel = document.getElementById('urlCancel');
-  const urlErr = document.getElementById('urlErr');
 
     const texStatus = document.getElementById('texStatus');
     const leatherInput = document.getElementById('leatherInput');
@@ -131,44 +125,7 @@ export function mountProjectsEngine(sectionEl) {
     return row;
   });
 
-  function openUrlComposer() {
-    if (activeModalIdx < 0) return;
-    const rt = exhibitRuntime[activeModalIdx];
-    urlInput.value = rt.embedUrl || '';
-    urlErr.classList.remove('show');
-    urlBar.classList.add('open');
-    urlInput.focus();
-  }
-  function closeUrlComposer() {
-    urlBar.classList.remove('open');
-    urlErr.classList.remove('show');
-  }
-
-  urlCancel.addEventListener('click', closeUrlComposer);
-  urlBar.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (activeModalIdx < 0) return;
-    let raw = urlInput.value.trim();
-    if (!raw) {
-      urlErr.textContent = 'Enter a valid http:// or https:// URL.';
-      urlErr.classList.add('show');
-      return;
-    }
-    if (!/^https?:\/\//i.test(raw)) raw = `https://${raw}`;
-    try {
-      const parsed = new URL(raw);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid scheme');
-      const rt = exhibitRuntime[activeModalIdx];
-      rt.embedUrl = parsed.href;
-      rt.mode = 'embed';
-      rt.embedActive = true;
-      closeUrlComposer();
-      renderExhibit(activeModalIdx);
-    } catch {
-      urlErr.textContent = 'Invalid URL format. Example: https://example.com';
-      urlErr.classList.add('show');
-    }
-  });
+  function closeUrlComposer() {}
 
   function renderExhibit(idx) {
     const item = ARTIFACTS[idx];
@@ -187,27 +144,17 @@ export function mountProjectsEngine(sectionEl) {
       exhibitControls.appendChild(b);
     };
 
-    if (rt.imageUrl) {
+    if (rt.imageUrl && rt.embedUrl) {
       addTab('Capture', rt.mode === 'image', () => {
         rt.mode = 'image';
         rt.embedActive = false;
-        closeUrlComposer();
         renderExhibit(idx);
       });
-    }
-    if (rt.embedUrl) {
       addTab('Interactive Site', rt.mode === 'embed', () => {
         rt.mode = 'embed';
-        closeUrlComposer();
         renderExhibit(idx);
       });
     }
-    addTab(rt.imageUrl ? 'Swap Image' : '+ Attach Image', false, () => {
-      closeUrlComposer();
-      exhibitImagePicker.value = '';
-      exhibitImagePicker.click();
-    });
-    addTab(rt.embedUrl ? 'Edit URL' : '+ Live URL', false, openUrlComposer);
 
     if (rt.mode === 'image' && rt.imageUrl) {
       exhibitLabel.textContent = 'EXHIBIT A · MOUNTED VISUAL CAPTURE';
@@ -243,42 +190,8 @@ export function mountProjectsEngine(sectionEl) {
           renderExhibit(idx);
         });
       }
-    } else {
-      exhibitLabel.textContent = 'EXHIBIT A · VISUAL RECORD SLOT';
-      const gate = document.createElement('div');
-      gate.className = 'embed-gate';
-      gate.innerHTML = `
-        <div class="embed-gate-title">Mounted Exhibit Plate — ${item.title}</div>
-        <div class="embed-gate-sub">
-          Reserved 16:9 slot for a project screenshot or live interactive website.<br>
-          Attach an image or mount a live URL right here to preview it:
-        </div>
-        <div class="embed-actions">
-          <button type="button" class="embed-action-btn" id="pickImgNow">Attach Screenshot</button>
-          <button type="button" class="embed-action-btn" id="setUrlNow">Embed Website URL</button>
-        </div>
-      `;
-      exhibitViewport.appendChild(gate);
-      gate.querySelector('#pickImgNow').addEventListener('click', () => {
-        closeUrlComposer();
-        exhibitImagePicker.value = '';
-        exhibitImagePicker.click();
-      });
-      gate.querySelector('#setUrlNow').addEventListener('click', openUrlComposer);
     }
   }
-
-  exhibitImagePicker.addEventListener('change', async () => {
-    const f = exhibitImagePicker.files[0];
-    if (!f || activeModalIdx < 0) return;
-    const { img, url } = await loadImageFromBlob(f);
-    const rt = exhibitRuntime[activeModalIdx];
-    rt.imageUrl = url;
-    rt.imageEl = img;
-    rt.mode = 'image';
-    renderExhibit(activeModalIdx);
-    buildFolioScene();
-  });
 
   function renderDossier(idx) {
     const item = ARTIFACTS[idx];
@@ -1213,10 +1126,10 @@ export function mountProjectsEngine(sectionEl) {
 
   await Promise.race([
     Promise.all([
-      document.fonts.load('600 44px "Cinzel"'),
-      document.fonts.load('400 98px "Instrument Serif"'),
-      document.fonts.load('600 28px "Cormorant Garamond"'),
-      document.fonts.load('600 25px "JetBrains Mono"')
+      document.fonts.load(`600 44px ${getResolvedFont('--font-cinzel', '"Cinzel"')}`),
+      document.fonts.load(`400 98px ${getResolvedFont('--font-instrument-serif', '"Instrument Serif"')}`),
+      document.fonts.load(`600 28px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond"')}`),
+      document.fonts.load(`600 25px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono"')}`)
     ]),
     new Promise((r) => setTimeout(r, 1200))
   ]);

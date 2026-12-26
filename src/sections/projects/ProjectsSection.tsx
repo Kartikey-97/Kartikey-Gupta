@@ -117,25 +117,6 @@ export function ProjectsSection() {
                   <div className="exhibit-controls" id="exhibitControls" />
                 </div>
 
-                <form className="url-bar" id="urlBar" noValidate>
-                  <input
-                    type="url"
-                    className="url-input"
-                    id="urlInput"
-                    placeholder="https://your-project-demo.vercel.app"
-                    autoComplete="off"
-                  />
-                  <button type="submit" className="url-submit">
-                    Mount URL
-                  </button>
-                  <button type="button" className="url-cancel" id="urlCancel">
-                    Cancel
-                  </button>
-                  <div className="url-err" id="urlErr">
-                    Enter a valid http:// or https:// URL.
-                  </div>
-                </form>
-
                 <div className="exhibit-mount">
                   <span className="photo-corner tl" />
                   <span className="photo-corner tr" />
@@ -146,7 +127,6 @@ export function ProjectsSection() {
                 <div className="exhibit-caption">
                   <span id="exhibitCaption">Fig. 01 — Mounted visual capture or live interactive embed.</span>
                   <span className="exhibit-note" id="exhibitNote" />
-                  <input type="file" id="exhibitImagePicker" accept="image/*" hidden />
                 </div>
               </section>
 

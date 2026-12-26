@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeCanvas, createRNG } from '@/engine/shared/canvas-utils';
+import { makeCanvas, createRNG, getResolvedFont } from '@/engine/shared/canvas-utils';
 
 /* -------------------------------------------------------------------------
    Shared Procedural PBR Helpers (matched to pen-and-lantern.js craft bar)
@@ -273,7 +273,7 @@ function makeCompassDialPBR(renderer) {
   }
 
   // Fine outer degree numerals (30, 60, 120...)
-  c.font = '600 13px "JetBrains Mono", monospace';
+  c.font = `600 13px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = 'rgba(42, 28, 14, 0.76)';
@@ -322,14 +322,14 @@ function makeCompassDialPBR(renderer) {
   }
 
   // Subtle etched city mark
-  c.font = '600 12px "Cinzel", Georgia, serif';
+  c.font = `600 12px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
   c.fillStyle = 'rgba(54, 38, 20, 0.56)';
   c.fillText('LONDON', cx, cy + S * 0.175);
-  c.font = '500 10px "JetBrains Mono", monospace';
+  c.font = `500 10px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   c.fillText('1894', cx, cy + S * 0.205);
 
   // Cardinal serif marks
-  c.font = '700 32px "Cinzel", Georgia, serif';
+  c.font = `700 32px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
   c.fillStyle = '#751c14'; c.fillText('N', cx, cy - S * 0.315);
   c.fillStyle = '#20160b';
   c.fillText('S', cx, cy + S * 0.315);
@@ -389,8 +389,8 @@ function makeCoinPBR(renderer) {
 
   // Subtle curved legend ring
   const legend = '· VERITAS · FORTUNA · REGNUM · 1889 ';
-  ac.font = '600 13px "Cinzel", Georgia, serif';
-  hc.font = '600 13px "Cinzel", Georgia, serif';
+  ac.font = `600 13px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
+  hc.font = `600 13px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
   ac.textAlign = 'center'; hc.textAlign = 'center';
   ac.textBaseline = 'middle'; hc.textBaseline = 'middle';
   ac.fillStyle = '#e5c47a';
@@ -523,7 +523,7 @@ function makeSlipPBR(renderer) {
 
   // Crisp, high-contrast dark iron-gall handwriting sized for effortless legibility on desktop & laptop!
   ac.fillStyle = '#120b05';
-  ac.font = 'italic 700 88px "Cormorant Garamond", Georgia, serif';
+  ac.font = `italic 700 88px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
   ac.fillText('Beware the', 68, 222);
   ac.fillText('unobserved cache.', 68, 332);
   ac.fillText('Measure p99 first.', 68, 442);
@@ -537,7 +537,7 @@ function makeSlipPBR(renderer) {
   ac.stroke();
 
   ac.fillStyle = 'rgba(36, 22, 10, 0.86)';
-  ac.font = 'italic 700 46px "Cormorant Garamond", Georgia, serif';
+  ac.font = `italic 700 46px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
   ac.fillText('— K.G.', W - 210, H - 64);
 
   return {

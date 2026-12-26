@@ -648,3 +648,166 @@ export function createVictorianRunnerTex(renderer) {
   tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
   return tex;
 }
+
+/** Procedural oiled antique English walnut / mahogany wood grain + normal map (0 extra KB!) */
+export function createWalnutGrainPBR(renderer, repeatX = 2, repeatY = 1) {
+  const W = 512, H = 512;
+  const cv = makeCanvas(W, H);
+  const c = cv.getContext('2d');
+  const normCv = makeCanvas(W, H);
+  const nc = normCv.getContext('2d');
+  const img = c.createImageData(W, H);
+  const nImg = nc.createImageData(W, H);
+  const d = img.data;
+  const nd = nImg.data;
+  const rng = createRNG(3317);
+
+  // Subtle plank seams + organic cathedral wave rings
+  const plankCount = 4;
+  const plankH = H / plankCount;
+  const plankOffsets = Array.from({ length: plankCount }, () => rng() * 14.0);
+  const plankTints = Array.from({ length: plankCount }, () => 0.88 + rng() * 0.24);
+  const hBuf = new Float32Array(W * H);
+
+  for (let y = 0; y < H; y++) {
+    const pIdx = Math.min(plankCount - 1, Math.floor(y / plankH));
+    const localY = (y % plankH) / plankH;
+    const seam = Math.min(localY, 1 - localY) < 0.018 ? 0.0 : 1.0;
+    const pOff = plankOffsets[pIdx];
+    const pTint = plankTints[pIdx];
+
+    for (let x = 0; x < W; x++) {
+      const u = x / W;
+      const v = y / H;
+      const wave =
+        Math.sin((localY * 11.0 + Math.sin(u * Math.PI * 2 + pOff) * 1.15) * Math.PI) * 0.5 + 0.5;
+      const fine =
+        Math.sin(u * Math.PI * 6 + v * 72.0 + pOff * 3.0) * 0.22 +
+        Math.sin(u * Math.PI * 16 + v * 190.0) * 0.10;
+      const pore = ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1);
+      const grain = clamp(wave * 0.68 + fine * 0.25 + (pore - 0.5) * 0.10, 0, 1);
+      const height = grain * (0.5 + 0.5 * seam);
+      hBuf[y * W + x] = height;
+
+      const shade = (0.58 + grain * 0.42) * pTint * (0.42 + 0.58 * seam);
+      const k = (y * W + x) * 4;
+      d[k] = Math.round(clamp(92 * shade + 12, 0, 255));
+      d[k + 1] = Math.round(clamp(58 * shade + 7, 0, 255));
+      d[k + 2] = Math.round(clamp(35 * shade + 4, 0, 255));
+      d[k + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+
+  // Sobel-lite tangent-space normal map from wood pores & plank grooves
+  for (let y = 0; y < H; y++) {
+    const ym = (y - 1 + H) % H;
+    const yp = (y + 1) % H;
+    for (let x = 0; x < W; x++) {
+      const xm = (x - 1 + W) % W;
+      const xp = (x + 1) % W;
+      const dx = (hBuf[y * W + xp] - hBuf[y * W + xm]) * 2.2;
+      const dy = (hBuf[yp * W + x] - hBuf[ym * W + x]) * 3.2;
+      const len = Math.hypot(dx, dy, 1.0);
+      const k = (y * W + x) * 4;
+      nd[k] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+      nd[k + 1] = Math.round((-dy / len * 0.5 + 0.5) * 255);
+      nd[k + 2] = Math.round((1.0 / len * 0.5 + 0.5) * 255);
+      nd[k + 3] = 255;
+    }
+  }
+  nc.putImageData(nImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  map.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
+  const normalMap = new THREE.CanvasTexture(normCv);
+  normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(repeatX, repeatY);
+  normalMap.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
+  return { map, normalMap };
+}
+
+/** Procedural antique espresso full-grain calfskin desk blotter + subtle gold-tooled perimeter border */
+export function createLeatherBlotterPBR(renderer) {
+  const W = 1024, H = 640;
+  const cv = makeCanvas(W, H);
+  const c = cv.getContext('2d');
+  const normCv = makeCanvas(W, H);
+  const nc = normCv.getContext('2d');
+  const img = c.createImageData(W, H);
+  const nImg = nc.createImageData(W, H);
+  const d = img.data;
+  const nd = nImg.data;
+  const hBuf = new Float32Array(W * H);
+
+  for (let y = 0; y < H; y++) {
+    const ny = (y / (H - 1)) * 2 - 1;
+    for (let x = 0; x < W; x++) {
+      const nx = (x / (W - 1)) * 2 - 1;
+      // Fine pebbled calfskin cellular micro-grain
+      const p1 = Math.sin(x * 0.42 + Math.sin(y * 0.31) * 1.4) * Math.cos(y * 0.44 + Math.cos(x * 0.29) * 1.2);
+      const p2 = Math.sin((x + y) * 0.78) * Math.sin((x - y) * 0.74) * 0.35;
+      const macro = Math.sin(nx * 3.1 + Math.cos(ny * 2.4)) * 0.14;
+      const speck = (Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1;
+      const h = clamp(0.5 + p1 * 0.24 + p2 * 0.18 + macro * 0.22 + (speck - 0.5) * 0.12, 0, 1);
+      hBuf[y * W + x] = h;
+
+      // Subtle warm center wear patina + darker antique border
+      const dist = Math.hypot(nx * 0.85, ny * 0.95);
+      const wear = smoothstep(0.98, 0.20, dist);
+      const shade = 0.74 + wear * 0.28 + (h - 0.5) * 0.22;
+      const k = (y * W + x) * 4;
+      d[k] = Math.round(clamp(34 * shade + 5, 0, 255));
+      d[k + 1] = Math.round(clamp(25 * shade + 4, 0, 255));
+      d[k + 2] = Math.round(clamp(19 * shade + 3, 0, 255));
+      d[k + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+
+  // Delicate blind-embossed & muted antique-gold double hairline border inset along the blotter rim
+  c.strokeStyle = 'rgba(182, 146, 86, 0.30)';
+  c.lineWidth = 2.0;
+  c.strokeRect(20, 20, W - 40, H - 40);
+  c.strokeStyle = 'rgba(182, 146, 86, 0.16)';
+  c.lineWidth = 1.2;
+  c.strokeRect(28, 28, W - 56, H - 56);
+  // Subtle perimeter stitch ticks
+  c.strokeStyle = 'rgba(154, 122, 72, 0.26)';
+  c.lineWidth = 1.2;
+  c.setLineDash([7, 6]);
+  c.strokeRect(12, 12, W - 24, H - 24);
+  c.setLineDash([]);
+
+  for (let y = 0; y < H; y++) {
+    const ym = Math.max(0, y - 1);
+    const yp = Math.min(H - 1, y + 1);
+    for (let x = 0; x < W; x++) {
+      const xm = Math.max(0, x - 1);
+      const xp = Math.min(W - 1, x + 1);
+      const dx = (hBuf[y * W + xp] - hBuf[y * W + xm]) * 2.4;
+      const dy = (hBuf[yp * W + x] - hBuf[ym * W + x]) * 2.4;
+      const len = Math.hypot(dx, dy, 1.0);
+      const k = (y * W + x) * 4;
+      nd[k] = Math.round((-dx / len * 0.5 + 0.5) * 255);
+      nd[k + 1] = Math.round((-dy / len * 0.5 + 0.5) * 255);
+      nd[k + 2] = Math.round((1.0 / len * 0.5 + 0.5) * 255);
+      nd[k + 3] = 255;
+    }
+  }
+  nc.putImageData(nImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
+  const normalMap = new THREE.CanvasTexture(normCv);
+  normalMap.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+
+  return { map, normalMap };
+}

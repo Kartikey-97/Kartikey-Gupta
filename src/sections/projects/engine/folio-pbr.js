@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas, createRNG } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, createRNG, getResolvedFont } from '@/engine/shared/canvas-utils';
 
 function drawCleanCropped(ctx, source, destW, destH, cropFrac = 0.055) {
   const sw0 = source.naturalWidth || source.width;
@@ -315,8 +315,8 @@ function compilePocketMaps(ornateSource, plainLeatherSource, hasOrnateImage, ren
   ac.beginPath(); ac.arc(0, 0, 310, 0, Math.PI * 2); ac.fill();
   ac.restore();
 
-  const titleFont = '600 44px "Cinzel", Georgia, serif';
-  const subFont = '500 18.5px "JetBrains Mono", monospace';
+  const titleFont = `600 44px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
+  const subFont = `500 18.5px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
 
   ac.save(); ac.font = titleFont; ac.fillStyle = 'rgba(3, 2, 2, 0.96)';
   drawTrackedText(ac, 'SEALED ARTIFACTS', cx + 2, cy - 12, 12);
@@ -426,8 +426,8 @@ function compileRearCoverMaps(leatherSource, renderer) {
   stamp((c) => c.arc(cx, medY, 140, 0, Math.PI * 2), 0.9, 0.28);
 
   // Back Registry Inscription: "PROPERTY OF THE NIGHTHAWKS" / "KARTIKEY GUPTA"
-  const f1 = '500 24px "Cinzel", Georgia, serif';
-  const f2 = '400 14.5px "JetBrains Mono", monospace';
+  const f1 = `500 24px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
+  const f2 = `400 14.5px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   [
     [ac, '#DEC082', 'rgba(216, 188, 134, 0.74)'],
     [hc, 'rgb(248,248,248)', 'rgb(225,225,225)'],
@@ -533,7 +533,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.strokeRect(46, 46, W - 92, H - 92);
 
   // Header metadata: FILE NO. + crisp crimson GRADE stamp
-  ac.font = '600 25px "JetBrains Mono", monospace';
+  ac.font = `600 25px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = '#3B2B18';
   ac.textAlign = 'left';
   ac.textBaseline = 'middle';
@@ -545,7 +545,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.strokeStyle = 'rgba(134, 32, 24, 0.88)';
   ac.lineWidth = 3.0;
   ac.strokeRect(-76, -21, 152, 42);
-  ac.font = '700 21px "JetBrains Mono", monospace';
+  ac.font = `700 21px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = 'rgba(134, 32, 24, 0.92)';
   ac.textAlign = 'center';
   ac.fillText(artifact.gradeShort, 0, 1);
@@ -556,13 +556,13 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.beginPath(); ac.moveTo(68, 122); ac.lineTo(W - 68, 122); ac.stroke();
 
   // High-impact razor-sharp title & tracked mono subtitle (sized specifically for ~300px viewport legibility)
-  ac.font = '400 98px "Instrument Serif", Georgia, serif';
+  ac.font = `400 98px ${getResolvedFont('--font-instrument-serif', '"Instrument Serif", Georgia, serif')}`;
   ac.fillStyle = '#140D06';
   ac.textAlign = 'center';
   ac.textBaseline = 'middle';
   ac.fillText(artifact.title, W / 2, 198, W - 118);
 
-  ac.font = '600 23px "JetBrains Mono", monospace';
+  ac.font = `600 23px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = '#47331E';
   drawTrackedText(ac, artifact.subtitle, W / 2, 260, 4.2);
 
@@ -645,7 +645,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
 
   // Concise metric hook tucked completely behind the curved center thumb notch at rest, gliding up on hover
   const metricText = artifact.impactMetric || artifact.problem;
-  ac.font = '600 28px "Cormorant Garamond", Georgia, serif';
+  ac.font = `600 28px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
   ac.fillStyle = '#1D140B';
   ac.textAlign = 'center';
   const words = metricText.split(' ');
@@ -669,7 +669,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   for (let y = 1042; y < H - 108; y += 34) {
     ac.beginPath(); ac.moveTo(76, y); ac.lineTo(W - 76, y); ac.stroke();
   }
-  ac.font = '500 18px "JetBrains Mono", monospace';
+  ac.font = `500 18px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = 'rgba(72, 52, 30, 0.62)';
   drawTrackedText(ac, `${artifact.tab} · ARCHIVAL RECORD`, W / 2, H - 72, 4);
   ac.restore();
@@ -706,7 +706,7 @@ function compilePaperBackTexture(paperSource, artifact, renderer) {
   c.strokeStyle = 'rgba(66, 48, 28, 0.25)';
   c.lineWidth = 1.6;
   c.strokeRect(24, 24, W - 48, H - 48);
-  c.font = '500 16px "JetBrains Mono", monospace';
+  c.font = `500 16px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   c.fillStyle = 'rgba(72, 54, 34, 0.56)';
   drawTrackedText(c, `${artifact.tab} · ${artifact.title.toUpperCase()}`, W / 2, 74, 3);
   c.restore();
@@ -729,7 +729,7 @@ function compileTabTexture(paperSource, tabText, renderer, flipForBack = false) 
   c.strokeStyle = 'rgba(58, 42, 24, 0.58)';
   c.lineWidth = 5;
   c.strokeRect(4, 4, W - 8, H);
-  c.font = '500 31px "JetBrains Mono", monospace';
+  c.font = `500 31px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   c.fillStyle = '#3B2C1B';
   drawTrackedText(c, tabText, W / 2, H * 0.54, 5);
   c.restore();

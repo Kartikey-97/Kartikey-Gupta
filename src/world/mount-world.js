@@ -93,7 +93,7 @@ export function mountUnifiedWorld({
   const deskSt = buildDeskStation(renderer, disposables);
   const quarrySt = buildQuarryStation(renderer, disposables);
   const archiveSt = buildArchiveStation(renderer, disposables);
-  const parlorSt = buildParlorStation(renderer, disposables);
+  const parlorSt = buildParlorStation(renderer, disposables, reduceMotion);
 
   scene.add(cardSt.root, deskSt.root, quarrySt.root, archiveSt.root, parlorSt.root);
 
@@ -142,9 +142,11 @@ export function mountUnifiedWorld({
   let readAllDiary = reduceMotion;
   let activeStation = 'card';
   let hoveredToolId = null;
+  let hoveredTyrant = false;
   let selectedToolId = null;
   let rayHoveredArtifactIdx = -1;
   let hudHoveredArtifactIdx = -1;
+  let activeModalIdx = -1;
   let parlorSpinAccum = 0;
   let parlorNauseaTime = 0;
   let parlorNauseaCooldownAt = 0;
@@ -152,9 +154,9 @@ export function mountUnifiedWorld({
 
   const spin = {
     card: { angle: 0, target: 0, vel: 0, pitchOffset: 0, lift: 0 },
-    quarry: { angle: 0, target: 0 },
-    archive: { angle: 0, target: 0 },
-    parlor: { angle: 0, target: 0 },
+    quarry: { angle: 0, target: 0, vel: 0, pitchOffset: 0, lift: 0 },
+    archive: { angle: 0, target: 0, vel: 0, pitchOffset: 0, lift: 0 },
+    parlor: { angle: 0, target: 0, vel: 0, pitchOffset: 0, lift: 0 },
   };
   let drag = {
     active: false,
@@ -169,6 +171,7 @@ export function mountUnifiedWorld({
     moved: 0,
     angularVel: 0,
     downIdx: -1,
+    downQuarryZone: null,
   };
   const pointer = { nx: 0.5, ny: 0.5, sx: 0.5, sy: 0.5, prevPx: -1, prevPy: -1 };
   let mirrorShiver = 0;
@@ -176,6 +179,7 @@ export function mountUnifiedWorld({
   let monocleT = 0;
   let monocleTimer = 0;
   let stormPulse = 0;
+  let quarryTremble = 0;
   const sessionApiCache = new Map();
   let lastApiCallAt = 0;
 
@@ -223,6 +227,38 @@ export function mountUnifiedWorld({
     return targets && targets.length ? raycaster.intersectObjects(targets, false) : [];
   }
 
+  function findQuarryHitZone(uv) {
+    if (!uv || Math.cos(spin.quarry.angle) <= 0.35) return null;
+    const zones = quarrySt.getHitZones();
+    for (let i = 0; i < zones.length; i++) {
+      const hz = zones[i];
+      if (uv.x >= hz.uMin && uv.x <= hz.uMax && uv.y >= hz.vMin && uv.y <= hz.vMax) {
+        return hz;
+      }
+    }
+    return null;
+  }
+
+  function setCanvasCursor(mode) {
+    canvas.classList.toggle('can-grab', mode === 'grab');
+    canvas.classList.toggle('can-click', mode === 'click');
+    canvas.classList.toggle('can-inspect', mode === 'inspect');
+    canvas.classList.toggle('is-grabbing', mode === 'grabbing');
+    if (mode === 'click' || mode === 'inspect') {
+      document.body.style.cursor = 'pointer';
+      document.body.dataset.cursor = 'interactive';
+    } else if (mode === 'grab') {
+      document.body.style.cursor = 'grab';
+      delete document.body.dataset.cursor;
+    } else if (mode === 'grabbing') {
+      document.body.style.cursor = 'grabbing';
+      delete document.body.dataset.cursor;
+    } else {
+      document.body.style.cursor = '';
+      delete document.body.dataset.cursor;
+    }
+  }
+
   function onPointerDown(e) {
     if (e.target !== canvas && e.target !== fogCanvas) return;
     if (activeStation === 'desk') {
@@ -248,8 +284,9 @@ export function mountUnifiedWorld({
     drag.moved = 0;
     drag.angularVel = 0;
     drag.downIdx = typeof hits[0].object.userData.artifactIdx === 'number' ? hits[0].object.userData.artifactIdx : -1;
-    if (activeStation === 'card') {
-      spin.card.vel = 0;
+    drag.downQuarryZone = activeStation === 'quarry' ? findQuarryHitZone(hits[0].uv) : null;
+    if (activeStation === 'card' || activeStation === 'archive' || activeStation === 'quarry' || activeStation === 'parlor') {
+      spin[activeStation].vel = 0;
     }
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   }
@@ -276,10 +313,11 @@ export function mountUnifiedWorld({
       const dyFromStart = e.clientY - drag.startY;
       drag.moved = Math.hypot(dxFromStart, dyFromStart);
 
-      if (drag.pending && drag.moved >= 3) {
+      if (drag.pending && drag.moved >= 4) {
         drag.pending = false;
         drag.active = true;
-        document.body.style.cursor = 'grabbing';
+        rayHoveredArtifactIdx = -1;
+        setCanvasCursor('grabbing');
       }
 
       if (drag.active) {
@@ -292,7 +330,6 @@ export function mountUnifiedWorld({
         drag.lastMoveTime = now;
 
         if (drag.station === 'card') {
-          // Exact 1:1 Classic / grab-and-turn sensitivity + momentum velocity + vertical pitch tilt!
           const turnSpan = Math.max(iw * 0.34, 180);
           const dAngle = (dx / turnSpan) * Math.PI;
           spin.card.angle += dAngle;
@@ -300,10 +337,33 @@ export function mountUnifiedWorld({
           const instVel = clamp(dAngle / dtDrag, -18, 18);
           drag.angularVel = lerp(drag.angularVel, instVel, 0.38);
           spin.card.pitchOffset = clamp(spin.card.pitchOffset + dy * 0.0032, -0.38, 0.38);
-        } else {
-          const dA = dx * 0.0095;
-          spin[drag.station].target += dA;
-          if (drag.station === 'parlor') parlorSpinAccum += Math.abs(dA);
+        } else if (drag.station === 'archive') {
+          const turnSpan = Math.max(iw * 0.36, 200);
+          const dAngle = (dx / turnSpan) * Math.PI;
+          spin.archive.angle += dAngle;
+          spin.archive.target = spin.archive.angle;
+          const instVel = clamp(dAngle / dtDrag, -18, 18);
+          drag.angularVel = lerp(drag.angularVel, instVel, 0.38);
+          spin.archive.pitchOffset = clamp(spin.archive.pitchOffset + dy * 0.003, -0.34, 0.34);
+        } else if (drag.station === 'quarry') {
+          // Exact Classical mount-stack.js grab-and-turn sensitivity + flick momentum + vertical pitch!
+          const turnSpan = Math.max(iw * 0.44, 240);
+          const dAngle = (dx / turnSpan) * Math.PI;
+          spin.quarry.angle += dAngle;
+          spin.quarry.target = spin.quarry.angle;
+          const instVel = clamp(dAngle / dtDrag, -14, 14);
+          drag.angularVel = lerp(drag.angularVel, instVel, 0.30);
+          spin.quarry.pitchOffset = clamp(spin.quarry.pitchOffset + dy * 0.0024, -0.28, 0.28);
+        } else if (drag.station === 'parlor') {
+          // Matching Projects-folio spring drag + vertical pitch tilt (keeps nausea spin Easter egg!)
+          const turnSpan = Math.max(iw * 0.36, 200);
+          const dAngle = (dx / turnSpan) * Math.PI;
+          spin.parlor.angle += dAngle;
+          spin.parlor.target = spin.parlor.angle;
+          const instVel = clamp(dAngle / dtDrag, -18, 18);
+          drag.angularVel = lerp(drag.angularVel, instVel, 0.38);
+          spin.parlor.pitchOffset = clamp(spin.parlor.pitchOffset + dy * 0.003, -0.32, 0.32);
+          parlorSpinAccum += Math.abs(dAngle);
         }
       }
       return;
@@ -311,7 +371,7 @@ export function mountUnifiedWorld({
 
     if (activeStation === 'card') {
       const hits = pickActiveStation(e.clientX, e.clientY);
-      document.body.style.cursor = hits.length ? 'grab' : '';
+      setCanvasCursor(hits.length ? 'grab' : '');
     } else if (activeStation === 'desk') {
       const hits = pickActiveStation(e.clientX, e.clientY);
       let emp = false;
@@ -319,31 +379,58 @@ export function mountUnifiedWorld({
         emp = deskSt.isEmperorUV(hits[0].uv.x, 1 - hits[0].uv.y);
       }
       deskSt.setEmperorHover(emp);
-      document.body.style.cursor = emp ? 'pointer' : '';
-      if (emp) document.body.dataset.cursor = 'interactive';
-      else delete document.body.dataset.cursor;
+      setCanvasCursor(emp ? 'click' : '');
     } else if (activeStation === 'archive') {
       const hits = pickActiveStation(e.clientX, e.clientY);
-      const nextIdx = hits.length && typeof hits[0].object.userData.artifactIdx === 'number' ? hits[0].object.userData.artifactIdx : -1;
-      rayHoveredArtifactIdx = nextIdx;
-      document.body.style.cursor = nextIdx >= 0 ? 'pointer' : '';
+      if (!hits.length) {
+        rayHoveredArtifactIdx = -1;
+        setCanvasCursor('');
+      } else {
+        // Occluded by whichever leather cover faces the camera (works cleanly from both front AND back!)
+        const topObj = hits[0].object;
+        const nextIdx = typeof topObj.userData.artifactIdx === 'number' ? topObj.userData.artifactIdx : -1;
+        rayHoveredArtifactIdx = nextIdx;
+        setCanvasCursor(nextIdx >= 0 ? 'click' : 'grab');
+      }
     } else if (activeStation === 'quarry') {
       const hits = pickActiveStation(e.clientX, e.clientY);
-      document.body.style.cursor = hits.length ? 'grab' : '';
-      let toolId = null;
-      if (hits.length && hits[0].uv) {
-        const u = hits[0].uv.x, v = 1 - hits[0].uv.y;
-        for (const z of quarrySt.getHitZones()) {
-          if (u >= z.u0 && u <= z.u1 && v >= z.v0 && v <= z.v1) { toolId = z.id || (z.tool && z.tool.id) || null; break; }
+      if (!hits.length) {
+        setCanvasCursor('');
+        if (hoveredToolId || hoveredTyrant) {
+          hoveredToolId = null;
+          hoveredTyrant = false;
+          if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId, false);
         }
-      }
-      if (toolId !== hoveredToolId) {
-        hoveredToolId = toolId;
-        if (callbacks.onToolHover) callbacks.onToolHover(hoveredToolId || selectedToolId);
+      } else {
+        const zone = findQuarryHitZone(hits[0].uv);
+        if (zone && zone.type === 'tool') {
+          setCanvasCursor('inspect');
+          if (hoveredToolId !== zone.tool.id || hoveredTyrant) {
+            hoveredToolId = zone.tool.id;
+            hoveredTyrant = false;
+            if (callbacks.onToolHover) callbacks.onToolHover(hoveredToolId, false);
+          }
+        } else if (zone && zone.type === 'tyrant') {
+          setCanvasCursor('inspect');
+          if (!hoveredTyrant || hoveredToolId) {
+            hoveredToolId = null;
+            hoveredTyrant = true;
+            if (callbacks.onToolHover) callbacks.onToolHover(null, true);
+          }
+        } else {
+          setCanvasCursor('grab');
+          if (hoveredToolId || hoveredTyrant) {
+            hoveredToolId = null;
+            hoveredTyrant = false;
+            if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId, false);
+          }
+        }
       }
     } else if (activeStation === 'parlor') {
       const hits = pickActiveStation(e.clientX, e.clientY);
-      document.body.style.cursor = hits.length ? 'grab' : '';
+      setCanvasCursor(hits.length ? 'grab' : '');
+    } else {
+      setCanvasCursor('');
     }
   }
 
@@ -353,6 +440,7 @@ export function mountUnifiedWorld({
     const wasDragging = drag.active;
     const st = drag.station;
     const downIdx = drag.downIdx;
+    const downQuarryZone = drag.downQuarryZone;
     const pid = drag.pid;
     const idleMs = performance.now() - drag.lastMoveTime;
     const releaseVel = idleMs > 95 ? 0 : drag.angularVel;
@@ -362,7 +450,8 @@ export function mountUnifiedWorld({
     drag.station = null;
     drag.pid = null;
     drag.angularVel = 0;
-    document.body.style.cursor = '';
+    drag.downQuarryZone = null;
+    setCanvasCursor('');
     if (pid != null) { try { canvas.releasePointerCapture(pid); } catch {} }
 
     if (wasClick) {
@@ -373,16 +462,26 @@ export function mountUnifiedWorld({
       } else if (st === 'archive' && downIdx >= 0) {
         soundscape.playParchment();
         if (callbacks.onOpenProject) callbacks.onOpenProject(downIdx);
-      } else if (st === 'quarry') {
-        soundscape.playThunder(true);
-        stormPulse = 1.0;
-        arch.triggerCourtyardBolt(true);
+      } else if (st === 'quarry' && downQuarryZone) {
+        if (downQuarryZone.type === 'tool') {
+          selectedToolId = selectedToolId === downQuarryZone.tool.id ? null : downQuarryZone.tool.id;
+          if (callbacks.onToolHover) callbacks.onToolHover(hoveredToolId || selectedToolId, false);
+        } else if (downQuarryZone.type === 'tyrant') {
+          soundscape.playThunder(true);
+          stormPulse = 1.0;
+          quarryTremble = 1.0;
+          if (typeof quarrySt.triggerStrikeDust === 'function') quarrySt.triggerStrikeDust();
+          arch.triggerCourtyardBolt(true);
+        }
       }
-    } else if (wasDragging && st === 'card') {
-      // Exact Classic / flick-momentum projection snapping cleanly to nearest card face!
-      const projected = spin.card.angle + releaseVel * 0.16;
-      spin.card.target = Math.round(projected / Math.PI) * Math.PI;
-      spin.card.vel = releaseVel * 0.42;
+    } else if (wasDragging && (st === 'card' || st === 'archive' || st === 'parlor')) {
+      const projected = spin[st].angle + releaseVel * 0.16;
+      spin[st].target = Math.round(projected / Math.PI) * Math.PI;
+      spin[st].vel = releaseVel * 0.42;
+    } else if (wasDragging && st === 'quarry') {
+      const projected = spin.quarry.angle + releaseVel * 0.14;
+      spin.quarry.target = Math.round(projected / Math.PI) * Math.PI;
+      spin.quarry.vel = releaseVel * 0.34;
     }
     void e;
   }
@@ -505,7 +604,7 @@ export function mountUnifiedWorld({
 
   let rafId = 0, disposed = false, prevNow = performance.now();
   let lastBroadcastStation = '', lastBroadcastProg = -1, lastMirrorTick = 0, lastFogTick = 0;
-  let lastOverlayX = -9999, lastOverlayY = -9999, lastOverlayOp = -1;
+  let lastOverlayX = -9999, lastOverlayY = -9999, lastOverlayOp = -1, lastOverlayDesktop = null;
   let frameCount = 0, frameSumMs = 0, avgFrameMs = 16.6;
 
   function animate(now) {
@@ -604,10 +703,7 @@ export function mountUnifiedWorld({
     worldSky.update(smoothU, t, camera.position, Math.max(stormPulse, boltFlash));
     arch.update(t, dt, camera.position, sample.windowSwing, sample.vaultOpen, sample.bookcaseOpen, sample.fogRush);
 
-    // Smooth non-card station turns
-    ['quarry', 'archive', 'parlor'].forEach((k) => {
-      spin[k].angle += (spin[k].target - spin[k].angle) * (1 - Math.exp(-dt * 8.5));
-    });
+    // All 4 inspectable stations (Card, Quarry, Archive, Parlor) use damped flick-momentum springs!
 
     // Exact 1:1 Classic / damped spring-inertia + lift + cursor-raking key light for THE FOOL card!
     const isDraggingCard = drag.active && drag.station === 'card';
@@ -675,28 +771,89 @@ export function mountUnifiedWorld({
     const dQuarry = camera.position.distanceTo(WORLD_ANCHORS.quarry);
     quarrySt.root.visible = dQuarry < 42 && camera.position.y < 14 && camera.position.y > -20;
     if (quarrySt.root.visible) {
+      const isDraggingQuarry = drag.active && drag.station === 'quarry';
+      if (!isDraggingQuarry) {
+        const force = (spin.quarry.target - spin.quarry.angle) * 34;
+        spin.quarry.vel += (force - spin.quarry.vel * 10.5) * dt;
+        spin.quarry.angle += spin.quarry.vel * dt;
+        spin.quarry.pitchOffset *= Math.exp(-dt * 7.5);
+      }
+      const targetQLift = isDraggingQuarry ? 0.18 : 0.0;
+      spin.quarry.lift += (targetQLift - spin.quarry.lift) * (1 - Math.exp(-dt * 9.0));
+      const midQSin = Math.abs(Math.sin(spin.quarry.angle));
+      const qGrabCalm = 1 - (spin.quarry.lift / 0.18) * 0.72;
+      const qAmp = reduceMotion ? 0 : 1;
+
+      // Subtle weighted stone tremble + side-pebble shockwave rattle on Tyrant lightning strike
+      if (quarryTremble > 0) {
+        quarryTremble = Math.max(0, quarryTremble - dt * 1.48);
+      }
+      const trembleEnv = quarryTremble > 0 ? quarryTremble * quarryTremble * qAmp : 0;
+      const trX = trembleEnv > 0 ? (Math.sin(t * 64.0) * 0.65 + Math.sin(t * 107.0) * 0.35) * 0.038 * trembleEnv : 0;
+      const trY = trembleEnv > 0 ? (Math.cos(t * 73.0) * 0.65 + Math.sin(t * 119.0) * 0.35) * 0.026 * trembleEnv : 0;
+      const trZ = trembleEnv > 0 ? Math.sin(t * 51.0) * 0.022 * trembleEnv : 0;
+      const trRotX = trembleEnv > 0 ? Math.sin(t * 59.0) * 0.011 * trembleEnv : 0;
+      const trRotZ = trembleEnv > 0 ? Math.cos(t * 67.0) * 0.013 * trembleEnv : 0;
+
       // Chanis Gate reveal: Monolith smoothly levitates upward as the subterranean stone vault opens beneath it!
       quarrySt.root.position.y = WORLD_ANCHORS.quarry.y + sample.vaultOpen * 6.4;
-      quarrySt.turnGroup.rotation.y = spin.quarry.angle;
-      quarrySt.setActiveTool(hoveredToolId || selectedToolId);
+      quarrySt.turnGroup.position.set(trX, Math.sin(t * 0.55) * 0.025 * qAmp + trY, midQSin * 0.50 + spin.quarry.lift + trZ);
+      quarrySt.turnGroup.rotation.set(
+        ((pointer.sy - 0.5) * 0.10) * qAmp * qGrabCalm + spin.quarry.pitchOffset + trRotX,
+        spin.quarry.angle + ((pointer.sx - 0.5) * 0.16) * qAmp * qGrabCalm,
+        trRotZ
+      );
+      quarrySt.setActiveTool(hoveredToolId || selectedToolId, hoveredTyrant);
       stormPulse = Math.max(0, stormPulse - dt * 1.6);
       quarrySt.setStormPulse(stormPulse);
+      quarrySt.updateAtmosphere(t, stormPulse, qAmp, quarryTremble, dt, sample.vaultOpen);
     }
 
     const dArchive = camera.position.distanceTo(WORLD_ANCHORS.archive);
-    archiveSt.root.visible = dArchive < 34 && camera.position.y < -6 && camera.position.z > -21.5;
+    // Pre-warm Archive once vault doors start opening so the well dive never stalls at y = -6.0!
+    archiveSt.root.visible = (sample.vaultOpen > 0.02 || (dArchive < 34 && camera.position.y < -5.2)) && camera.position.z > -21.5;
     if (archiveSt.root.visible) {
+      const isDraggingArchive = drag.active && drag.station === 'archive';
+      if (!isDraggingArchive) {
+        const force = (spin.archive.target - spin.archive.angle) * 62;
+        spin.archive.vel += (force - spin.archive.vel * 12.8) * dt;
+        spin.archive.angle += spin.archive.vel * dt;
+        spin.archive.pitchOffset *= Math.exp(-dt * 9.0);
+      }
+      const targetArchiveLift = isDraggingArchive ? 0.10 : 0.0;
+      spin.archive.lift += (targetArchiveLift - spin.archive.lift) * (1 - Math.exp(-dt * 12));
+      const midArchSin = Math.abs(Math.sin(spin.archive.angle));
+      const archGrabCalm = 1 - (spin.archive.lift / 0.10) * 0.72;
+      const archAmp = reduceMotion ? 0 : 1;
+
       archiveSt.turnGroup.rotation.y = spin.archive.angle;
-      const effectiveHover = hudHoveredArtifactIdx >= 0 ? hudHoveredArtifactIdx : rayHoveredArtifactIdx;
-      archiveSt.update(dt, effectiveHover);
+      archiveSt.turnGroup.position.z = spin.archive.lift * 0.35 - midArchSin * 0.55;
+      archiveSt.tiltGroup.rotation.y = ((pointer.sx - 0.5) * 0.16) * archAmp * archGrabCalm;
+      archiveSt.tiltGroup.rotation.x = ((pointer.sy - 0.5) * 0.09) * archAmp * archGrabCalm + spin.archive.pitchOffset;
+
+      const effectiveHover = !isDraggingArchive
+        ? (hudHoveredArtifactIdx >= 0 ? hudHoveredArtifactIdx : (rayHoveredArtifactIdx >= 0 ? rayHoveredArtifactIdx : activeModalIdx))
+        : -1;
+      archiveSt.update(dt, effectiveHover, spin.archive.angle);
     }
 
     const dParlor = camera.position.distanceTo(WORLD_ANCHORS.parlor);
     parlorSt.root.visible = dParlor < 36 && camera.position.y < -14 && (sample.bookcaseOpen > 0.02 || camera.position.z < -16);
     if (parlorSt.root.visible) {
-      if (!(drag.active && drag.station === 'parlor')) {
+      const isDraggingParlor = drag.active && drag.station === 'parlor';
+      if (!isDraggingParlor) {
         parlorSpinAccum = Math.max(0, parlorSpinAccum - dt * 1.9);
+        const pForce = (spin.parlor.target - spin.parlor.angle) * 62;
+        spin.parlor.vel += (pForce - spin.parlor.vel * 12.8) * dt;
+        spin.parlor.angle += spin.parlor.vel * dt;
+        spin.parlor.pitchOffset *= Math.exp(-dt * 9.0);
       }
+      const targetParlorLift = isDraggingParlor ? 0.26 : 0.0;
+      spin.parlor.lift += (targetParlorLift - spin.parlor.lift) * (1 - Math.exp(-dt * 12));
+      const midPSin = Math.abs(Math.sin(spin.parlor.angle));
+      const pGrabCalm = 1 - (spin.parlor.lift / 0.26) * 0.72;
+      const pAmp = reduceMotion ? 0 : 1;
+
       if (parlorSpinAccum > 15.0 && t >= parlorNauseaCooldownAt && !mirrorFx.isActive()) {
         parlorSpinAccum = 0;
         parlorNauseaCooldownAt = t + 5.0;
@@ -712,6 +869,7 @@ export function mountUnifiedWorld({
       }
 
       parlorSt.turnGroup.rotation.y = spin.parlor.angle;
+      parlorSt.turnGroup.position.z = spin.parlor.lift + midPSin * 0.48;
       let sx = 0, sy = 0, szRot = 0;
       if (mirrorShiver > 0) {
         mirrorShiver = Math.max(0, mirrorShiver - dt);
@@ -728,7 +886,11 @@ export function mountUnifiedWorld({
         sickY = Math.sin(t * 5.4) * 0.036 * nFade;
       }
       parlorSt.tiltGroup.position.set(sx, sy + sickY, 0);
-      parlorSt.tiltGroup.rotation.set(sickPitch, 0, szRot + sickRoll);
+      parlorSt.tiltGroup.rotation.set(
+        ((pointer.sy - 0.5) * 0.09) * pAmp * pGrabCalm + spin.parlor.pitchOffset + sickPitch,
+        ((pointer.sx - 0.5) * 0.16) * pAmp * pGrabCalm,
+        szRot + sickRoll
+      );
 
       // True 3D PBR-textured Frank Lee botanical mushrooms sprouting around the ornate mirror frame!
       parlorSt.mushrooms3D.update(t, dt);
@@ -785,6 +947,13 @@ export function mountUnifiedWorld({
         parlorSt.glassEngine.state.replyErasing = mirrorFx.isActive();
         parlorSt.glassEngine.update(t, mDt);
       }
+      // Keep the 3D GLSL liquid-mercury ripple silky 60fps during waiting (3 float uniforms, hidden when idle!)
+      if (typeof parlorSt.glassEngine.syncDiviningOverlay === 'function') {
+        parlorSt.glassEngine.syncDiviningOverlay(t);
+      }
+      if (typeof parlorSt.updateLighting === 'function') {
+        parlorSt.updateLighting(t, pointer.nx, pointer.ny, spin.parlor.angle);
+      }
 
       if (mirrorOverlay) {
         parlorSt.textAnchor.updateWorldMatrix(true, false);
@@ -793,10 +962,17 @@ export function mountUnifiedWorld({
         const mx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
         const my = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
         const op = sample.stationWeights.parlor;
-        if (Math.abs(mx - lastOverlayX) > 0.25 || Math.abs(my - lastOverlayY) > 0.25) {
+        const isDesktopParlor = window.innerWidth > 900;
+        if (Math.abs(mx - lastOverlayX) > 0.25 || Math.abs(my - lastOverlayY) > 0.25 || isDesktopParlor !== lastOverlayDesktop) {
           lastOverlayX = mx;
           lastOverlayY = my;
+          lastOverlayDesktop = isDesktopParlor;
           mirrorOverlay.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          if (mirrorForm) {
+            mirrorForm.style.transform = isDesktopParlor
+              ? `translate3d(${mx.toFixed(1)}px, ${(my + 358).toFixed(1)}px, 0) translate(-50%, -100%)`
+              : '';
+          }
         }
         if (Math.abs(op - lastOverlayOp) > 0.004) {
           lastOverlayOp = op;
@@ -832,8 +1008,9 @@ export function mountUnifiedWorld({
       window.scrollTo({ top: st.dwellCenter * maxScroll, behavior: 'smooth' });
     },
     setReadAllDiary(flag) { readAllDiary = flag; deskSt.forceRedraw(); },
-    selectTool(id) { selectedToolId = selectedToolId === id ? null : id; hoveredToolId = null; if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId); },
+    selectTool(id) { selectedToolId = selectedToolId === id ? null : id; hoveredToolId = null; hoveredTyrant = false; if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId, false); },
     hoverProject(idx) { hudHoveredArtifactIdx = idx; },
+    setActiveProject(idx) { activeModalIdx = idx; },
     askMirror,
     dispose() {
       disposed = true;
@@ -844,7 +1021,7 @@ export function mountUnifiedWorld({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
-      document.body.style.cursor = '';
+      setCanvasCursor('');
       disposables.forEach((d) => d && typeof d.dispose === 'function' && d.dispose());
       if (envRT) envRT.dispose();
       disposeThreeStage(renderer, scene);

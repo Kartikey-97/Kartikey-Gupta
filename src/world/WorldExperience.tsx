@@ -18,8 +18,16 @@ interface WorldController {
   setReadAllDiary: (flag: boolean) => void;
   selectTool: (id: string) => void;
   hoverProject: (idx: number) => void;
+  setActiveProject: (idx: number) => void;
   askMirror: (q: string) => Promise<void>;
   dispose: () => void;
+}
+
+interface ExhibitRuntime {
+  imageUrl: string;
+  embedUrl: string;
+  mode: 'image' | 'embed';
+  embedActive: boolean;
 }
 
 export function WorldExperience() {
@@ -52,7 +60,16 @@ export function WorldExperience() {
     }
   }, []);
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [tyrantHovered, setTyrantHovered] = useState(false);
   const [modalIdx, setModalIdx] = useState<number>(-1);
+  const [exhibits, setExhibits] = useState<ExhibitRuntime[]>(() =>
+    PROJECT_ARTIFACTS.map((a) => ({
+      imageUrl: a.media.image || '',
+      embedUrl: a.media.embedUrl || '',
+      mode: a.media.image ? 'image' : 'embed',
+      embedActive: false,
+    }))
+  );
   const [copied, setCopied] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
   const [mirrorText, setMirrorText] = useState(
@@ -81,6 +98,7 @@ export function WorldExperience() {
   );
   const activeTool = allTools.find((t) => t.id === activeToolId) || null;
   const activeProject = modalIdx >= 0 ? PROJECT_ARTIFACTS[modalIdx] : null;
+  const snapOpacity = (w: number) => (w >= 0.98 ? 1 : w <= 0.01 ? 0 : Number(w.toFixed(3)));
 
   useEffect(() => {
     setSoundOn(soundscape.isEnabled());
@@ -112,7 +130,10 @@ export function WorldExperience() {
           setWeights(s.weights);
           setWorldU(s.u);
         },
-        onToolHover: (id: string | null) => setActiveToolId(id),
+        onToolHover: (id: string | null, tyrant = false) => {
+          setActiveToolId(id);
+          setTyrantHovered(tyrant);
+        },
         onOpenProject: (idx: number) => setModalIdx(idx),
         onMirrorReply: (
           reply: string,
@@ -178,6 +199,14 @@ export function WorldExperience() {
   }, []);
 
   useEffect(() => {
+    ctrlRef.current?.setActiveProject(modalIdx);
+    if (modalIdx < 0) {
+      setExhibits((prev) =>
+        prev.some((ex) => ex.embedActive)
+          ? prev.map((ex) => (ex.embedActive ? { ...ex, embedActive: false } : ex))
+          : prev
+      );
+    }
     document.body.classList.toggle('dossier-open', modalIdx >= 0);
     const onKey = (e: KeyboardEvent) => {
       if (modalIdx >= 0) {
@@ -225,6 +254,13 @@ export function WorldExperience() {
     void ctrlRef.current?.askMirror(q);
   };
 
+  const activeExhibit = modalIdx >= 0 ? exhibits[modalIdx] : null;
+
+  const updateActiveExhibit = (patch: Partial<ExhibitRuntime>) => {
+    if (modalIdx < 0) return;
+    setExhibits((prev) => prev.map((ex, i) => (i === modalIdx ? { ...ex, ...patch } : ex)));
+  };
+
   const handleCopyEmail = async () => {
     soundscape.playBrassClick();
     try {
@@ -242,6 +278,14 @@ export function WorldExperience() {
 
       {/* Fullscreen Unified 3D WebGL World Canvas + Interactive Parting Card Fog */}
       <canvas ref={canvasRef} className="world-webgl-canvas" aria-label="Interactive 3D portfolio world" />
+      <div
+        className="world-film-vignette"
+        style={{
+          opacity: Math.min(1, weights.desk * 0.8 + weights.archive * 0.85 + weights.parlor * 0.8),
+          visibility: weights.desk + weights.archive + weights.parlor < 0.01 ? 'hidden' : 'visible',
+        }}
+        aria-hidden="true"
+      />
       <canvas ref={fogRef} className="world-fog-canvas" aria-hidden="true" />
       <canvas ref={boltRef} className="world-bolt-canvas" aria-hidden="true" />
 
@@ -334,7 +378,7 @@ export function WorldExperience() {
       {/* STATION 0 HUD — MONUMENTAL HERO MATCHING CLASSIC / MAJESTY */}
       <section
         className="world-hud hud-card"
-        style={{ opacity: weights.card }}
+        style={{ opacity: snapOpacity(weights.card), visibility: weights.card <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.card < 0.1}
       >
         <div className="hud-card-copy">
@@ -367,7 +411,7 @@ export function WorldExperience() {
       {/* STATION 1 HUD — STUDY DESK (ABOUT) */}
       <section
         className="world-hud hud-desk"
-        style={{ opacity: weights.desk }}
+        style={{ opacity: snapOpacity(weights.desk), visibility: weights.desk <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.desk < 0.1}
       >
         <div className="hud-desk-header">
@@ -386,7 +430,7 @@ export function WorldExperience() {
       {/* STATION 2 HUD — QUARRY MONOLITH (STACK) */}
       <section
         className="world-hud hud-quarry"
-        style={{ opacity: weights.quarry }}
+        style={{ opacity: snapOpacity(weights.quarry), visibility: weights.quarry <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.quarry < 0.1}
       >
         <div className="hud-top-title">
@@ -396,16 +440,28 @@ export function WorldExperience() {
 
         <div className="hud-quarry-bottom" style={{ pointerEvents: weights.quarry > 0.35 ? 'auto' : 'none' }}>
           <div className="hud-proof-deck">
-            <span className="hud-proof-code">{activeTool ? activeTool.code : 'STACK INDEX'}</span>
+            <span className="hud-proof-code">
+              {tyrantHovered ? 'STORM EMBLEM' : activeTool ? activeTool.code : 'STACK INDEX'}
+            </span>
             <div className="hud-proof-body">
-              <strong>{activeTool ? activeTool.name : 'Select any tool to inspect usage'}</strong>
+              <strong>
+                {tyrantHovered
+                  ? 'Call Lightning'
+                  : activeTool
+                  ? activeTool.name
+                  : 'Select any tool to inspect usage'}
+              </strong>
               <p>
-                {activeTool
+                {tyrantHovered
+                  ? 'Click the carved tempest sigil to summon a close bolt across the stone.'
+                  : activeTool
                   ? activeTool.proof
                   : 'Every tool below maps directly to shipped work across machine perception, information retrieval, and backend infrastructure.'}
               </p>
             </div>
-            {activeTool ? <span className="hud-proof-pillar">{activeTool.pillarTitle}</span> : null}
+            {!tyrantHovered && activeTool ? (
+              <span className="hud-proof-pillar">{activeTool.pillarTitle}</span>
+            ) : null}
           </div>
 
           <div className="hud-chip-row">
@@ -413,8 +469,11 @@ export function WorldExperience() {
               <button
                 key={t.id}
                 type="button"
-                className={`hud-chip${activeToolId === t.id ? ' active' : ''}`}
-                onPointerEnter={() => setActiveToolId(t.id)}
+                className={`hud-chip${!tyrantHovered && activeToolId === t.id ? ' active' : ''}`}
+                onPointerEnter={() => {
+                  setTyrantHovered(false);
+                  setActiveToolId(t.id);
+                }}
                 onClick={() => ctrlRef.current?.selectTool(t.id)}
               >
                 {t.name}
@@ -427,7 +486,7 @@ export function WorldExperience() {
       {/* STATION 3 HUD — ARCHIVE FOLIO (PROJECTS WITH IMMEDIATE TECHNICAL EVIDENCE & DIRECT LINKS) */}
       <section
         className="world-hud hud-archive"
-        style={{ opacity: weights.archive }}
+        style={{ opacity: snapOpacity(weights.archive), visibility: weights.archive <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.archive < 0.1}
       >
         <div className="hud-top-title">
@@ -499,7 +558,7 @@ export function WorldExperience() {
       {/* STATION 4 HUD — PARLOR CONTACT & PROJECTED MIRROR OVERLAY */}
       <section
         className="world-hud hud-parlor"
-        style={{ opacity: weights.parlor }}
+        style={{ opacity: snapOpacity(weights.parlor), visibility: weights.parlor <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.parlor < 0.1}
       >
         <div
@@ -571,7 +630,7 @@ export function WorldExperience() {
           </div>
         </div>
 
-        {/* Screen-projected mirror reply (turns in 3D on glass & hides on backplate!) + FX + input bar */}
+        {/* Screen-projected mirror reply (turns in 3D on glass & hides on backplate!) + FX */}
         <div ref={mirrorOverlayRef} className="world-mirror-anchor">
           {/* Screen-reader live mirror reply (visible text renders directly inside the 3D silver glass WebGL mesh!) */}
           <div ref={mirrorTextPlaneRef} className="world-mirror-sr-only" aria-live="polite">
@@ -580,37 +639,39 @@ export function WorldExperience() {
             </div>
           </div>
           <canvas ref={mirrorFxRef} className="world-mirror-fx" aria-hidden="true" />
-          <form
-            ref={mirrorFormRef}
-            className="world-mirror-form"
-            style={{ pointerEvents: weights.parlor > 0.35 ? 'auto' : 'none' }}
-            onSubmit={handleMirrorSubmit}
-            autoComplete="off"
-          >
-            <input
-              ref={mirrorInputRef}
-              type="text"
-              className={inputHijackGlow ? 'author-hijack' : ''}
-              value={question}
-              disabled={inputLocked || mirrorPending}
-              maxLength={240}
-              onChange={(e) => {
-                let v = e.target.value;
-                if (adamHijackCount > 0 && /\badam\b/i.test(v)) {
-                  v = v.replace(/\badam\b/gi, 'Kartikey');
-                  setInputHijackGlow(true);
-                  window.setTimeout(() => setInputHijackGlow(false), 750);
-                }
-                setQuestion(v);
-              }}
-              placeholder="Ask the mirror about Kartikey..."
-              aria-label="Ask the mirror a question"
-            />
-            <button ref={mirrorSubmitRef} type="submit" disabled={inputLocked || mirrorPending}>
-              {mirrorPending ? '…' : 'Ask'}
-            </button>
-          </form>
         </div>
+
+        {/* Mirror input bar: tracks the 3D mirror on desktop (>900px), docks cleanly above contact panel on narrow screens */}
+        <form
+          ref={mirrorFormRef}
+          className="world-mirror-form"
+          style={{ pointerEvents: weights.parlor > 0.35 ? 'auto' : 'none' }}
+          onSubmit={handleMirrorSubmit}
+          autoComplete="off"
+        >
+          <input
+            ref={mirrorInputRef}
+            type="text"
+            className={inputHijackGlow ? 'author-hijack' : ''}
+            value={question}
+            disabled={inputLocked || mirrorPending}
+            maxLength={240}
+            onChange={(e) => {
+              let v = e.target.value;
+              if (adamHijackCount > 0 && /\badam\b/i.test(v)) {
+                v = v.replace(/\badam\b/gi, 'Kartikey');
+                setInputHijackGlow(true);
+                window.setTimeout(() => setInputHijackGlow(false), 750);
+              }
+              setQuestion(v);
+            }}
+            placeholder="Ask the mirror about Kartikey..."
+            aria-label="Ask the mirror a question"
+          />
+          <button ref={mirrorSubmitRef} type="submit" disabled={inputLocked || mirrorPending}>
+            {mirrorPending ? '…' : 'Ask'}
+          </button>
+        </form>
       </section>
 
       {/* Exact Classic / Physical Aged Paper Dossier Modal (z-index: 60 so LanternCursor stays visible!) */}
@@ -716,23 +777,77 @@ export function WorldExperience() {
 
                 <section className="exhibit-section" aria-label="Artifact Visual Exhibit">
                   <div className="exhibit-header">
-                    <span className="exhibit-label">EXHIBIT A · VISUAL RECORD</span>
+                    <span className="exhibit-label">
+                      {activeExhibit?.mode === 'embed' && activeExhibit.embedUrl
+                        ? 'EXHIBIT A · INTERACTIVE WEBSITE EMBED'
+                        : 'EXHIBIT A · MOUNTED VISUAL CAPTURE'}
+                    </span>
+                    {activeExhibit?.imageUrl && activeExhibit?.embedUrl ? (
+                      <div className="exhibit-controls">
+                        <button
+                          type="button"
+                          className={`exhibit-tab${activeExhibit.mode === 'image' ? ' active' : ''}`}
+                          onClick={() => updateActiveExhibit({ mode: 'image', embedActive: false })}
+                        >
+                          Capture
+                        </button>
+                        <button
+                          type="button"
+                          className={`exhibit-tab${activeExhibit.mode === 'embed' ? ' active' : ''}`}
+                          onClick={() => updateActiveExhibit({ mode: 'embed' })}
+                        >
+                          Interactive Site
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
+
                   <div className="exhibit-mount">
                     <span className="photo-corner tl" />
                     <span className="photo-corner tr" />
                     <span className="photo-corner bl" />
                     <span className="photo-corner br" />
                     <div className="exhibit-viewport">
-                      <img
-                        className="exhibit-img"
-                        src={activeProject.media.image}
-                        alt={`${activeProject.title} Exhibit A capture`}
-                      />
+                      {activeExhibit?.mode === 'embed' && activeExhibit.embedUrl ? (
+                        activeExhibit.embedActive ? (
+                          <iframe
+                            className="exhibit-iframe"
+                            src={activeExhibit.embedUrl}
+                            title={`${activeProject.title} live preview`}
+                            loading="lazy"
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                          />
+                        ) : (
+                          <div className="embed-gate">
+                            <div className="embed-gate-title">Interactive Exhibit Ready</div>
+                            <div className="embed-gate-sub">{activeExhibit.embedUrl}</div>
+                            <div className="embed-actions">
+                              <button
+                                type="button"
+                                className="embed-action-btn"
+                                onClick={() => updateActiveExhibit({ embedActive: true })}
+                              >
+                                Launch Live Preview ▶
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        <img
+                          className="exhibit-img"
+                          src={activeProject.media.image}
+                          alt={`${activeProject.title} Exhibit A capture`}
+                        />
+                      )}
                     </div>
                   </div>
                   <div className="exhibit-caption">
                     <span>{activeProject.media.caption}</span>
+                    {activeExhibit?.mode === 'embed' && activeExhibit.embedUrl ? (
+                      <span className="exhibit-note">
+                        Note: Some external sites block iframes via X-Frame-Options.
+                      </span>
+                    ) : null}
                   </div>
                 </section>
 

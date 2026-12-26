@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { attachStageVisibility, disposeThreeStage } from '@/engine/shared/stage-lifecycle';
 import { soundscape } from '@/engine/shared/soundscape';
 import { DIARY_PARAGRAPHS, buildLiveDiaryDate } from '@/content/diary';
@@ -236,7 +236,7 @@ function create3DDeskEngine(canvas) {
     const cv = makeCanvas(128, 128);
     const c = cv.getContext('2d');
     c.clearRect(0, 0, 128, 128);
-    c.font = `${weight} 68px "Charm", "Cormorant Garamond", cursive`;
+    c.font = `${weight} 68px ${getResolvedFont('--font-charm', '"Charm", cursive')}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     // Deep wet iron-gall ink with slight obsidian-indigo sheen
@@ -1307,9 +1307,9 @@ ro.observe(diarySheet);
 
 Promise.race([
   Promise.all([
-    document.fonts.load('400 22px "Charm"').catch(() => {}),
-    document.fonts.load('700 28px "Charm"').catch(() => {}),
-    document.fonts.load('italic 500 15px "Cormorant Garamond"').catch(() => {})
+    document.fonts.load(`400 22px ${getResolvedFont('--font-charm', '"Charm"')}`).catch(() => {}),
+    document.fonts.load(`700 28px ${getResolvedFont('--font-charm', '"Charm"')}`).catch(() => {}),
+    document.fonts.load(`italic 500 15px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond"')}`).catch(() => {})
   ]),
   new Promise((r) => setTimeout(r, 1400))
 ]).then(() => {

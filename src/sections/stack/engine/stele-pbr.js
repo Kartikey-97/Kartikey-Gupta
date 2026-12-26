@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas, createRNG } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, createRNG, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { STACK_PILLARS } from '@/content/stack';
 import { MUSHROOM_COLONIES } from './mushrooms';
 
@@ -681,8 +681,8 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
     ac.fillRect(x + w - 3.6, y, 3.6, h);
   };
 
-  chiselText('TOOLS & STACK', `700 ${Math.round(62 * K)}px "Cinzel", Georgia, serif`, W * 0.5, H * 0.153, 18 * K, theme.headerText, true, hdrW - 96);
-  chiselText('CARVED INSTRUMENTS OF BACKEND & AI SYSTEMS', `600 ${Math.round(20 * K)}px "DM Sans", sans-serif`, W * 0.5, H * 0.205, 5.2 * K, theme.subText, false, hdrW - 96);
+  chiselText('TOOLS & STACK', `700 ${Math.round(62 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`, W * 0.5, H * 0.153, 18 * K, theme.headerText, true, hdrW - 96);
+  chiselText('CARVED INSTRUMENTS OF BACKEND & AI SYSTEMS', `600 ${Math.round(20 * K)}px ${getResolvedFont('--font-dm-sans', '"DM Sans", sans-serif')}`, W * 0.5, H * 0.205, 5.2 * K, theme.subText, false, hdrW - 96);
 
   const hitZones = [];
   const honedRects = [{ x: hdrX, y: hdrY, w: hdrW, h: hdrH }];
@@ -709,8 +709,8 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
     paintHonedSlab(pHeadX, pHeadY, pHeadW, pHeadH, theme.pillarPlaqueTint, 154);
     honedRects.push({ x: pHeadX, y: pHeadY, w: pHeadW, h: pHeadH });
 
-    chiselText(`${pillar.roman} · ${pillar.title}`, `700 ${Math.round(24 * K)}px "Cinzel", Georgia, serif`, cx, pHeadY + 26 * K, 2.0 * K, theme.pillarText, true, pHeadW - 40);
-    chiselText(pillar.subtitle.toUpperCase(), `600 ${Math.round(15.5 * K)}px "DM Sans", sans-serif`, cx, pHeadY + 56 * K, 2.6 * K, theme.subText, false, pHeadW - 40);
+    chiselText(`${pillar.roman} · ${pillar.title}`, `700 ${Math.round(24 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`, cx, pHeadY + 26 * K, 2.0 * K, theme.pillarText, true, pHeadW - 40);
+    chiselText(pillar.subtitle.toUpperCase(), `600 ${Math.round(15.5 * K)}px ${getResolvedFont('--font-dm-sans', '"DM Sans", sans-serif')}`, cx, pHeadY + 56 * K, 2.6 * K, theme.subText, false, pHeadW - 40);
 
     const plaqueW = bay.w - 32 * K;
     const plaqueH = 84 * K;
@@ -735,8 +735,8 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
         c.stroke();
       }, 1.6, theme.sublineColor);
 
-      chiselText(tool.name.toUpperCase(), `700 ${Math.round(30 * K)}px "Cinzel", Georgia, serif`, cx, cy - 10 * K, 2.2 * K, theme.toolText, true, plaqueW - 40);
-      chiselText(tool.code, `600 ${Math.round(16 * K)}px "JetBrains Mono", monospace`, cx, cy + 23 * K, 2.2 * K, theme.subText, false, plaqueW - 40);
+      chiselText(tool.name.toUpperCase(), `700 ${Math.round(30 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`, cx, cy - 10 * K, 2.2 * K, theme.toolText, true, plaqueW - 40);
+      chiselText(tool.code, `600 ${Math.round(16 * K)}px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`, cx, cy + 23 * K, 2.2 * K, theme.subText, false, plaqueW - 40);
 
       hitZones.push({
         type: 'tool',
@@ -829,11 +829,11 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
   sgc.shadowColor = theme.stormGlowCss;
   sgc.shadowBlur = 14;
   sgc.lineWidth = 3.2;
-  sgc.font = `700 ${Math.round(62 * K)}px "Cinzel", Georgia, serif`;
+  sgc.font = `700 ${Math.round(62 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
   drawTrackedText(sgc, 'TOOLS & STACK', W * 0.5, H * 0.155, 18 * K, hdrW - 96);
   for (const hz of hitZones) {
     if (hz.type === 'tool') {
-      sgc.font = `700 ${Math.round(30 * K)}px "Cinzel", Georgia, serif`;
+      sgc.font = `700 ${Math.round(30 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
       drawTrackedText(sgc, hz.tool.name.toUpperCase(), hz.cx, hz.cy - 10 * K, 2.2 * K, hz.boxW - 40);
     } else {
       drawTyrantEmblem(sgc, hz.cx, hz.cy, 1.18 * K, true);
@@ -871,10 +871,10 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
     // even inside dark storm shadow without blowing out highlights!
     ecLow.shadowBlur = 0;
     ecLow.fillStyle = 'rgba(248, 224, 168, 0.34)';
-    ecLow.font = `700 ${Math.round(62 * K)}px "Cinzel", Georgia, serif`;
+    ecLow.font = `700 ${Math.round(62 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
     drawTrackedText(ecLow, 'TOOLS & STACK', W * 0.5, H * 0.153, 18 * K, hdrW - 96);
     ecLow.fillStyle = 'rgba(220, 198, 152, 0.30)';
-    ecLow.font = `600 ${Math.round(20 * K)}px "DM Sans", sans-serif`;
+    ecLow.font = `600 ${Math.round(20 * K)}px ${getResolvedFont('--font-dm-sans', '"DM Sans", sans-serif')}`;
     drawTrackedText(ecLow, 'CARVED INSTRUMENTS OF BACKEND & AI SYSTEMS', W * 0.5, H * 0.205, 5.2 * K, hdrW - 96);
 
     STACK_PILLARS.forEach((pillar, pIdx) => {
@@ -883,20 +883,20 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
       const pHeadW = bay.w - 30 * K;
       const pHeadY = bayY + 22 * K;
       ecLow.fillStyle = 'rgba(240, 212, 154, 0.32)';
-      ecLow.font = `700 ${Math.round(24 * K)}px "Cinzel", Georgia, serif`;
+      ecLow.font = `700 ${Math.round(24 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
       drawTrackedText(ecLow, `${pillar.roman} · ${pillar.title}`, cx, pHeadY + 26 * K, 2.0 * K, pHeadW - 40);
       ecLow.fillStyle = 'rgba(218, 196, 150, 0.28)';
-      ecLow.font = `600 ${Math.round(15.5 * K)}px "DM Sans", sans-serif`;
+      ecLow.font = `600 ${Math.round(15.5 * K)}px ${getResolvedFont('--font-dm-sans', '"DM Sans", sans-serif')}`;
       drawTrackedText(ecLow, pillar.subtitle.toUpperCase(), cx, pHeadY + 56 * K, 2.6 * K, pHeadW - 40);
     });
 
     for (const hz of hitZones) {
       if (hz.type === 'tool') {
         ecLow.fillStyle = 'rgba(248, 232, 192, 0.36)';
-        ecLow.font = `700 ${Math.round(30 * K)}px "Cinzel", Georgia, serif`;
+        ecLow.font = `700 ${Math.round(30 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
         drawTrackedText(ecLow, hz.tool.name.toUpperCase(), hz.cx, hz.cy - 10 * K, 2.2 * K, hz.boxW - 40);
         ecLow.fillStyle = 'rgba(218, 198, 152, 0.30)';
-        ecLow.font = `600 ${Math.round(16 * K)}px "JetBrains Mono", monospace`;
+        ecLow.font = `600 ${Math.round(16 * K)}px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
         drawTrackedText(ecLow, hz.tool.code, hz.cx, hz.cy + 23 * K, 2.2 * K, hz.boxW - 40);
       }
     }
@@ -911,10 +911,10 @@ function compileSteleFrontPBR(stoneSource, isStelePhoto, theme, renderer) {
         ecLow.shadowBlur = 16;
         ecLow.lineWidth = 3.8;
         ecLow.strokeRect(hz.bx + 4, hz.by + 4, hz.boxW - 8, hz.boxH - 8);
-        ecLow.font = `700 ${Math.round(30 * K)}px "Cinzel", Georgia, serif`;
+        ecLow.font = `700 ${Math.round(30 * K)}px ${getResolvedFont('--font-cinzel', '"Cinzel", Georgia, serif')}`;
         drawTrackedText(ecLow, hz.tool.name.toUpperCase(), hz.cx, hz.cy - 10 * K, 2.2 * K, hz.boxW - 40);
         ecLow.shadowBlur = 6;
-        ecLow.font = `600 ${Math.round(16 * K)}px "JetBrains Mono", monospace`;
+        ecLow.font = `600 ${Math.round(16 * K)}px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
         drawTrackedText(ecLow, hz.tool.code, hz.cx, hz.cy + 23 * K, 2.2 * K, hz.boxW - 40);
       }
     }

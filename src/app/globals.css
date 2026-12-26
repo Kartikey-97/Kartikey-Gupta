@@ -1,11 +1,4 @@
 :root {
-  --font-instrument-serif: 'Instrument Serif', Georgia, serif;
-  --font-cinzel: 'Cinzel', Georgia, serif;
-  --font-cormorant-garamond: 'Cormorant Garamond', Georgia, serif;
-  --font-charm: 'Charm', Georgia, serif;
-  --font-dm-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-jetbrains-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-
   --bg: #08090B;
   --surface: #11100F;
   --surface-elev: #171512;

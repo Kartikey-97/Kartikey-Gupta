@@ -1,5 +1,61 @@
 import type { Metadata, Viewport } from 'next';
+import {
+  Charm,
+  Cinzel,
+  Cormorant_Garamond,
+  DM_Sans,
+  Instrument_Serif,
+  JetBrains_Mono,
+} from 'next/font/google';
 import './globals.css';
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  variable: '--font-instrument-serif',
+  display: 'swap',
+});
+const cinzel = Cinzel({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-cinzel',
+  display: 'swap',
+});
+const cormorantGaramond = Cormorant_Garamond({
+  subsets: ['latin'],
+  weight: ['500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-cormorant-garamond',
+  display: 'swap',
+});
+const charm = Charm({
+  subsets: ['latin'],
+  weight: ['400', '700'],
+  variable: '--font-charm',
+  display: 'swap',
+});
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+});
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+
+const fontClasses = [
+  instrumentSerif.variable,
+  cinzel.variable,
+  cormorantGaramond.variable,
+  charm.variable,
+  dmSans.variable,
+  jetbrainsMono.variable,
+].join(' ');
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://kartikey-gupta.vercel.app'),
@@ -29,20 +85,14 @@ export const viewport: Viewport = {
   themeColor: '#08090B',
 };
 
-const GOOGLE_FONTS_HREF =
-  'https://fonts.googleapis.com/css2?family=Charm:wght@400;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap';
-
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={fontClasses}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href={GOOGLE_FONTS_HREF} rel="stylesheet" />
         <link rel="preload" as="image" href="/assets/fool-back.webp" type="image/webp" />
       </head>
       <body id="top">{children}</body>

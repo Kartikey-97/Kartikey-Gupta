@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, makeCanvas, loadFirstImage } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, makeCanvas, loadFirstImage, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { DIARY_MARGIN_NOTES, DIARY_PARAGRAPHS, buildLiveDiaryDate } from '@/content/diary';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { compileArtworkPBR } from '@/sections/hero/engine/tarot-pbr';
@@ -221,12 +221,37 @@ export function buildDeskStation(renderer, disposables) {
   lanternShadowMesh.position.set(-SHEET_W * 0.555 + 0.06, 0.0375, -SHEET_H * 0.28 + 0.06);
   root.add(lanternShadowMesh);
 
-  const penShadowMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, opacity: 0.36, depthWrite: false });
-  const penShadowMesh = new THREE.Mesh(aoDiscGeo, penShadowMat);
-  penShadowMesh.scale.set(0.55, 1, 0.32);
+  // Physically anchored tapered pen shadow (pivot at u = 0 so tip locks right beneath the writing nib!)
+  const penShadowCv = makeCanvas(256, 64);
+  {
+    const pc = penShadowCv.getContext('2d');
+    pc.clearRect(0, 0, 256, 64);
+    for (let x = 0; x < 256; x++) {
+      const u = x / 255;
+      // Tight pointed nib shadow widening softly into penumbra toward the cap end
+      const halfH = 5.5 + u * 23.0;
+      const aCore = u < 0.04 ? (u / 0.04) * 0.80 : 0.80 * Math.pow(1 - u, 0.92);
+      const col = pc.createLinearGradient(0, 32 - halfH, 0, 32 + halfH);
+      col.addColorStop(0.0, 'rgba(20, 11, 5, 0)');
+      col.addColorStop(0.28, `rgba(20, 11, 5, ${(aCore * 0.56).toFixed(3)})`);
+      col.addColorStop(0.50, `rgba(18, 9, 4, ${aCore.toFixed(3)})`);
+      col.addColorStop(0.72, `rgba(20, 11, 5, ${(aCore * 0.56).toFixed(3)})`);
+      col.addColorStop(1.0, 'rgba(20, 11, 5, 0)');
+      pc.fillStyle = col;
+      pc.fillRect(x, 0, 1, 64);
+    }
+  }
+  const penShadowTex = new THREE.CanvasTexture(penShadowCv);
+  const penShadowGeo = new THREE.PlaneGeometry(1, 1);
+  penShadowGeo.rotateX(-Math.PI / 2);
+  penShadowGeo.translate(0.5, 0, 0);
+  const penShadowMat = new THREE.MeshBasicMaterial({ map: penShadowTex, transparent: true, opacity: 0.62, depthWrite: false });
+  const penShadowMesh = new THREE.Mesh(penShadowGeo, penShadowMat);
+  penShadowMesh.rotation.order = 'YXZ';
+  penShadowMesh.scale.set(2.4, 1, 0.65);
   penShadowMesh.position.set(2.5, 0.0455, -1.2);
   root.add(penShadowMesh);
-  disposables.push(sheetShadowTex, sheetShadowMat, sheetShadowGeo, aoDiscTex, aoDiscGeo, lanternShadowMat, penShadowMat);
+  disposables.push(sheetShadowTex, sheetShadowMat, sheetShadowGeo, aoDiscTex, aoDiscGeo, lanternShadowMat, penShadowTex, penShadowGeo, penShadowMat);
 
   // Classic-Grade 3D Escaping Ink Letters Group (peels REAL letters directly off the written diary sentences!)
   const escapingGroup = new THREE.Group();
@@ -272,7 +297,7 @@ export function buildDeskStation(renderer, disposables) {
       const cv = makeCanvas(128, 128);
       const c = cv.getContext('2d');
       c.clearRect(0, 0, 128, 128);
-      c.font = `${info.weight} 72px "Charm", "Cormorant Garamond", Georgia, serif`;
+      c.font = `${info.weight} 72px ${getResolvedFont('--font-charm', '"Charm", Georgia, serif')}`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = '#140e0a';
@@ -414,10 +439,10 @@ export function buildDeskStation(renderer, disposables) {
     bctx.fillStyle = fold;
     bctx.fillRect(0, PH * 0.476, PW, PH * 0.046);
 
-    // Soft warm candlelight bloom from the upper-left brass lantern onto the cotton paper!
+    // Soft warm candlelight bloom from the upper-left brass lantern onto the cotton paper (restrained so prose stays primary!)
     const lampWash = bctx.createRadialGradient(PW * 0.04, PH * 0.14, 16, PW * 0.08, PH * 0.18, PW * 0.42);
-    lampWash.addColorStop(0.00, 'rgba(255, 224, 152, 0.24)');
-    lampWash.addColorStop(0.45, 'rgba(242, 178, 86, 0.09)');
+    lampWash.addColorStop(0.00, 'rgba(255, 224, 152, 0.17)');
+    lampWash.addColorStop(0.45, 'rgba(242, 178, 86, 0.065)');
     lampWash.addColorStop(1.00, 'rgba(242, 178, 86, 0)');
     bctx.fillStyle = lampWash;
     bctx.fillRect(0, 0, PW, PH);
@@ -425,7 +450,7 @@ export function buildDeskStation(renderer, disposables) {
     // Ruled ledger lines + double antique hairline inset border (clean — NO "DESK LEDGER" or circle!)
     bctx.strokeStyle = 'rgba(72, 52, 28, 0.11)';
     bctx.lineWidth = 1.3;
-    for (let y = 156; y < PH - 54; y += 44) {
+    for (let y = 158; y < PH - 54; y += 46) {
       bctx.beginPath(); bctx.moveTo(76, y); bctx.lineTo(PW - 72, y); bctx.stroke();
     }
     bctx.strokeStyle = 'rgba(58, 42, 24, 0.34)';
@@ -437,7 +462,7 @@ export function buildDeskStation(renderer, disposables) {
     bctx.strokeStyle = 'rgba(123, 38, 30, 0.22)';
     bctx.beginPath(); bctx.moveTo(1096, 136); bctx.lineTo(1096, PH - 54); bctx.stroke();
 
-    bctx.font = '500 17px "JetBrains Mono", monospace';
+    bctx.font = `500 17px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
     bctx.fillStyle = 'rgba(74, 56, 36, 0.66)';
     bctx.textAlign = 'left';
     bctx.fillText(liveDate.folioStamp, 112, 98);
@@ -455,9 +480,9 @@ export function buildDeskStation(renderer, disposables) {
     ];
 
     glyphList = [];
-    const LEFT_X = 112;
-    const MAX_LINE_W = 940;
-    let cy = 192;
+    const LEFT_X = 96;
+    const MAX_LINE_W = 966;
+    let cy = 186;
     let seed = 7919;
     const nextRand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -465,10 +490,10 @@ export function buildDeskStation(renderer, disposables) {
     };
 
     for (const blk of allBlocks) {
-      const fontSize = blk.isDate ? 46 : 32;
+      const fontSize = blk.isDate ? 52 : 36;
       const weight = blk.isDate ? 700 : 400;
-      const fontSpec = `${weight} ${fontSize}px "Charm", Georgia, serif`;
-      const lineStep = blk.isDate ? 54 : 43;
+      const fontSpec = `${weight} ${fontSize}px ${getResolvedFont('--font-charm', '"Charm", Georgia, serif')}`;
+      const lineStep = blk.isDate ? 58 : 46;
       ictx.font = fontSpec;
       const wrapped = wrapText(ictx, blk.text, MAX_LINE_W);
       for (const ln of wrapped) {
@@ -521,17 +546,17 @@ export function buildDeskStation(renderer, disposables) {
         }
         cy += lineStep;
       }
-      cy += blk.isDate ? 16 : 18;
+      cy += blk.isDate ? 14 : 16;
     }
 
     // Dynamically measure every character of "— Kartikey" cleanly below the final written line!
     const lastLineY = glyphList.length ? glyphList[glyphList.length - 1].y : PH - 140;
-    const sigY = clamp(lastLineY + 62, 680, PH - 56);
-    const sigFont = 'italic 700 54px "Charm", Georgia, serif';
+    const sigY = clamp(lastLineY + 58, 760, PH - 56);
+    const sigFont = `italic 700 58px ${getResolvedFont('--font-charm', '"Charm", Georgia, serif')}`;
     ictx.font = sigFont;
     const sigText = '— Kartikey';
     const sigW = ictx.measureText(sigText).width;
-    const sigX0 = Math.min(1044 - sigW, 748);
+    const sigX0 = Math.min(1062 - sigW, 740);
     sigInfo = { text: sigText, x0: sigX0, x1: sigX0 + sigW, w: sigW, y: sigY };
     sigGlyphs = [];
     let sPrev = 0;
@@ -546,15 +571,15 @@ export function buildDeskStation(renderer, disposables) {
         x: sx,
         y: sigY,
         w: cw,
-        h: 54,
+        h: 58,
         fontSpec: sigFont,
         stroke: getStrokeForChar(ch),
         strokeRec: {
           stroke: getStrokeForChar(ch),
           x: sx,
-          y: sigY - 54 * 0.76,
+          y: sigY - 58 * 0.76,
           w: cw,
-          h: 54 * 0.90,
+          h: 58 * 0.90,
         },
         t0: 0,
         t1: 0,
@@ -1034,15 +1059,17 @@ export function buildDeskStation(renderer, disposables) {
       const alpha = smoothstep(note.start, note.end, p);
       if (alpha < 0.03) return;
       pctx.save();
-      pctx.translate(1134, 224 + idx * 176);
-      pctx.rotate(note.alt ? 0.025 : -0.028);
-      pctx.globalAlpha = 0.86 * alpha;
-      pctx.font = 'italic 500 25px "Cormorant Garamond", Georgia, serif';
+      pctx.translate(1124, 206 + idx * 188);
+      pctx.rotate(note.alt ? 0.022 : -0.024);
+      pctx.globalAlpha = 0.88 * alpha;
+      pctx.font = `italic 500 31px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
       pctx.fillStyle = '#3b2919';
-      wrapText(pctx, note.text, 300).forEach((ml, i) => pctx.fillText(ml, 0, i * 31));
+      const noteLines = wrapText(pctx, note.text, 344);
+      noteLines.forEach((ml, i) => pctx.fillText(ml, 0, i * 38));
+      const ulY = noteLines.length * 38 + 4;
       pctx.strokeStyle = 'rgba(123, 38, 30, 0.72)';
-      pctx.lineWidth = 2.2;
-      pctx.beginPath(); pctx.moveTo(0, 72); pctx.quadraticCurveTo(124, 78, 248 * alpha, 70); pctx.stroke();
+      pctx.lineWidth = 2.4;
+      pctx.beginPath(); pctx.moveTo(0, ulY); pctx.quadraticCurveTo(148, ulY + 6, 296 * alpha, ulY - 2); pctx.stroke();
       pctx.restore();
     });
 
@@ -1185,17 +1212,17 @@ export function buildDeskStation(renderer, disposables) {
     lantern.flameUniforms.uFlicker.value = flk.level;
     lantern.flameUniforms.uDraftLean.value = flk.lean;
     if (lantern.haloSprite) {
-      lantern.haloSprite.scale.setScalar(1.32 * (0.78 + flk.level * 0.28));
-      lantern.haloSprite.material.opacity = clamp(0.72 * flk.level, 0.22, 1.0);
+      lantern.haloSprite.scale.setScalar(1.18 * (0.78 + flk.level * 0.26));
+      lantern.haloSprite.material.opacity = clamp(0.56 * flk.level, 0.18, 0.80);
       lantern.haloSprite.material.color.copy(cWarmHalo).lerp(cColdHalo, corruptionLevel);
     }
     if (lantern.reflectorMat && lantern.warmGlassMat && lantern.ventGlowMat) {
       cTmp.copy(cWarmEmis).lerp(cColdEmis, corruptionLevel);
       lantern.reflectorMat.emissive.copy(cTmp);
-      lantern.reflectorMat.emissiveIntensity = 0.30 + flk.level * 0.65;
+      lantern.reflectorMat.emissiveIntensity = 0.24 + flk.level * 0.48;
       lantern.warmGlassMat.emissive.copy(cTmp);
-      lantern.warmGlassMat.emissiveIntensity = 0.08 + flk.level * 0.18;
-      lantern.ventGlowMat.color.copy(cTmp).multiplyScalar(clamp(0.65 + flk.level * 0.55, 0.25, 1.3));
+      lantern.warmGlassMat.emissiveIntensity = 0.06 + flk.level * 0.14;
+      lantern.ventGlowMat.color.copy(cTmp).multiplyScalar(clamp(0.54 + flk.level * 0.44, 0.22, 1.05));
     }
     if (lantern.emberPoints && lantern.emberSeeds) {
       const attr = lantern.emberPoints.geometry.attributes.position;
@@ -1229,16 +1256,6 @@ export function buildDeskStation(renderer, disposables) {
 
     penPivot.position.set(nibWorldX, 0.048 + penPose.lift, nibWorldZ);
 
-    // Dynamic lifted pen shadow separates & softens smoothly whenever the pen rises off the cotton sheet!
-    const liftSoft = clamp(penPose.lift * 1.4, 0, 1);
-    penShadowMesh.position.set(
-      nibWorldX + 0.32 + liftSoft * 0.28,
-      0.0455,
-      nibWorldZ + 0.18 + liftSoft * 0.22
-    );
-    penShadowMesh.scale.set(0.62 + liftSoft * 0.42, 1, 0.34 + liftSoft * 0.26);
-    penShadowMat.opacity = isDippingInWell ? 0 : lerp(0.38, 0.14, liftSoft);
-
     // Right-handed fountain-pen wrist orientation pointing up-right (+X, +Y, +Z) across the horizontal desk
     _axis.set(penPose.dx, penPose.dy, penPose.dz).normalize();
     _hint.set(-0.22 + penPose.roll, 1.0, 0.28).normalize();
@@ -1246,6 +1263,40 @@ export function buildDeskStation(renderer, disposables) {
     _top.crossVectors(_side, _axis).normalize();
     _mat4.makeBasis(_side, _axis, _top);
     penPivot.quaternion.setFromRotationMatrix(_mat4);
+
+    // True ray-projected shadow cast across the paper away from the upper-left brass lantern flame!
+    const liftSoft = clamp(penPose.lift * 1.4, 0, 1);
+    const flkShadow = clamp(0.84 + flk.level * 0.22, 0.72, 1.08);
+    const planeY = 0.0455;
+    const lx = -SHEET_W * 0.555 + 0.04;
+    const ly = 1.65;
+    const lz = -SHEET_H * 0.28 + 0.02;
+    const ny = 0.048 + penPose.lift;
+    const tNib = (planeY - ly) / (Math.min(ny, 1.15) - ly);
+    const snx = lx + (nibWorldX - lx) * tNib;
+    const snz = lz + (nibWorldZ - lz) * tNib;
+
+    // Project a point along the raised pen barrel (~2.35m from nib) along the lantern ray (clamped so shadow stays grounded & natural)
+    const barrelReach = 2.45;
+    const tx = nibWorldX + _axis.x * barrelReach;
+    const ty = Math.min(ny + _axis.y * barrelReach, 1.24);
+    const tz = nibWorldZ + _axis.z * barrelReach;
+    const tTail = (planeY - ly) / (ty - ly);
+    let dxSh = (lx + (tx - lx) * tTail) - snx;
+    let dzSh = (lz + (tz - lz) * tTail) - snz;
+    const shLenRaw = Math.hypot(dxSh, dzSh);
+    const shLen = clamp(shLenRaw, 1.85, 3.85);
+    if (shLenRaw > 0.001) {
+      dxSh /= shLenRaw;
+      dzSh /= shLenRaw;
+    } else {
+      dxSh = 0.85;
+      dzSh = 0.52;
+    }
+    penShadowMesh.position.set(snx, planeY, snz);
+    penShadowMesh.rotation.set(0, -Math.atan2(dzSh, dxSh), 0);
+    penShadowMesh.scale.set(shLen, 1, 0.68 + liftSoft * 0.42);
+    penShadowMat.opacity = isDippingInWell ? 0 : lerp(0.76, 0.28, liftSoft) * flkShadow;
   }
 
   rebuildPaperAndInk();
@@ -1290,6 +1341,7 @@ export function buildQuarryStation(renderer, disposables) {
 
   const SLATE_W = 6.96, SLATE_H = 3.915, SLATE_DEPTH = 0.36, DISP_SCALE = 0.145;
   let hitMesh = null, currentHitZones = [], paintEmissiveFn = null, stormOverlayMat = null;
+  let mushroomGillMat = null, crumblingShards = [];
 
   function buildFromSource(stoneSource, isStelePhoto) {
     while (turnGroup.children.length > 0) turnGroup.remove(turnGroup.children[0]);
@@ -1334,10 +1386,12 @@ export function buildQuarryStation(renderer, disposables) {
     hitMesh.position.z = zFace + 0.006; hitMesh.userData.station = 'quarry'; turnGroup.add(hitMesh);
 
     const fungi = createFrankMushroomColonies(zFace, renderer, disposables);
+    mushroomGillMat = fungi.gillMat || null;
     turnGroup.add(fungi.group);
 
     const shardMat = new THREE.MeshStandardMaterial({ map: edgePBR.map, normalMap: edgePBR.normalMap, normalScale: new THREE.Vector2(1.9, 1.9), color: theme.shardColor, roughness: 0.94 });
-    createCrumblingCornerShards(SLATE_W, SLATE_H, shardMat).forEach((s) => { turnGroup.add(s.mesh); disposables.push(s.geo); });
+    crumblingShards = createCrumblingCornerShards(SLATE_W, SLATE_H, shardMat);
+    crumblingShards.forEach((s) => { turnGroup.add(s.mesh); disposables.push(s.geo); });
 
     if (!tiltGroup.userData.hasPedestal) {
       const pedMat = new THREE.MeshStandardMaterial({
@@ -1377,12 +1431,129 @@ export function buildQuarryStation(renderer, disposables) {
 
   buildFromSource(createFallbackStoneCanvas(true), false);
 
+  // Zero-light wet cobblestone specular flash & base dust puffs synced to Tyrant lightning strikes!
+  const cobbleFlashCv = makeCanvas(256, 128);
+  {
+    const fc = cobbleFlashCv.getContext('2d');
+    const fg = fc.createRadialGradient(128, 64, 8, 128, 64, 122);
+    fg.addColorStop(0.0, 'rgba(205, 228, 255, 0.90)');
+    fg.addColorStop(0.35, 'rgba(130, 178, 240, 0.42)');
+    fg.addColorStop(0.75, 'rgba(62, 108, 185, 0.12)');
+    fg.addColorStop(1.0, 'rgba(40, 72, 140, 0)');
+    fc.fillStyle = fg;
+    fc.fillRect(0, 0, 256, 128);
+  }
+  const cobbleFlashTex = new THREE.CanvasTexture(cobbleFlashCv);
+  const cobbleFlashGeo = new THREE.PlaneGeometry(12.6, 5.4);
+  cobbleFlashGeo.rotateX(-Math.PI / 2);
+  const cobbleFlashMat = new THREE.MeshBasicMaterial({
+    map: cobbleFlashTex,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const cobbleFlashMesh = new THREE.Mesh(cobbleFlashGeo, cobbleFlashMat);
+  cobbleFlashMesh.position.set(0, -3.01, 0.9);
+  root.add(cobbleFlashMesh);
+
+  const dustCv = makeCanvas(128, 128);
+  {
+    const dc = dustCv.getContext('2d');
+    const dg = dc.createRadialGradient(64, 64, 6, 64, 64, 58);
+    dg.addColorStop(0.0, 'rgba(176, 186, 200, 0.56)');
+    dg.addColorStop(0.45, 'rgba(116, 128, 146, 0.24)');
+    dg.addColorStop(1.0, 'rgba(60, 70, 86, 0)');
+    dc.fillStyle = dg;
+    dc.fillRect(0, 0, 128, 128);
+  }
+  const dustTex = new THREE.CanvasTexture(dustCv);
+  const dustPuffs = [];
+  for (let i = 0; i < 8; i++) {
+    const side = i < 4 ? -1 : 1;
+    const idx = i % 4;
+    const mat = new THREE.SpriteMaterial({
+      map: dustTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    const bx = side * (2.25 + idx * 0.58);
+    const bz = 0.28 + (idx % 2) * 0.52;
+    sp.position.set(bx, -2.78, bz);
+    sp.scale.set(0.9, 0.65, 1);
+    root.add(sp);
+    dustPuffs.push({
+      sp, mat, bx, bz,
+      vx: side * (0.68 + idx * 0.32),
+      vy: 0.42 + (idx % 3) * 0.16,
+      baseScale: 0.95 + (idx % 2) * 0.38,
+    });
+    disposables.push(mat);
+  }
+  let dustAge = 99;
+  disposables.push(cobbleFlashTex, cobbleFlashGeo, cobbleFlashMat, dustTex);
+
   return {
     root, tiltGroup, turnGroup,
     getHitTargets: () => (hitMesh ? [hitMesh] : []),
     getHitZones: () => currentHitZones,
-    setActiveTool: (id) => { if (paintEmissiveFn) paintEmissiveFn(id, false); },
-    setStormPulse: (v) => { if (stormOverlayMat) stormOverlayMat.opacity = clamp(v, 0, 1); },
+    setActiveTool: (id, tyrantHovered = false) => { if (paintEmissiveFn) paintEmissiveFn(id, tyrantHovered); },
+    setStormPulse: (v) => {
+      const clamped = clamp(v, 0, 1);
+      if (stormOverlayMat) stormOverlayMat.opacity = clamped;
+      if (mushroomGillMat) mushroomGillMat.emissiveIntensity = clamped * 0.42;
+      cobbleFlashMat.opacity = clamped * clamped * 0.62;
+    },
+    triggerStrikeDust: () => { dustAge = 0; },
+    updateAtmosphere: (t, stormPulseVal, amp, trembleVal = 0, dt = 0.016, vaultOpenVal = 0) => {
+      const onGround = vaultOpenVal < 0.03;
+      cobbleFlashMesh.visible = onGround && cobbleFlashMat.opacity > 0.005;
+
+      if (dustAge < 1.25 && onGround && amp > 0) {
+        dustAge += dt;
+        const p = clamp(dustAge / 1.15, 0, 1);
+        const fade = p < 0.16 ? p / 0.16 : (1 - (p - 0.16) / 0.84);
+        const ease = 1 - Math.pow(1 - p, 2.2);
+        for (let i = 0; i < dustPuffs.length; i++) {
+          const d = dustPuffs[i];
+          d.sp.visible = true;
+          d.sp.position.set(d.bx + d.vx * ease, -2.80 + d.vy * ease, d.bz + ease * 0.25);
+          const sc = d.baseScale * (0.7 + ease * 1.45);
+          d.sp.scale.set(sc * 1.35, sc * 0.85, 1);
+          d.mat.opacity = clamp(fade * fade * 0.46, 0, 0.50);
+        }
+      } else {
+        for (let i = 0; i < dustPuffs.length; i++) dustPuffs[i].sp.visible = false;
+      }
+
+      const surgeFloat = stormPulseVal * 0.026 * amp;
+      const tEnv = trembleVal > 0 ? trembleVal * trembleVal * amp : 0;
+      for (let i = 0; i < crumblingShards.length; i++) {
+        const sh = crumblingShards[i];
+        const wave = Math.sin(t * sh.speed + sh.phase) * sh.amp * amp;
+        const wave2 = Math.cos(t * sh.speed * 0.8 + sh.phase) * sh.amp * amp;
+        let rx = 0, ry = 0, rz = 0, rr = 0;
+        if (tEnv > 0) {
+          const ph = sh.phase * 3.7;
+          rx = Math.sin(t * (72.0 + (i % 5) * 9.0) + ph) * 0.045 * tEnv;
+          ry = Math.cos(t * (81.0 + (i % 4) * 11.0) + ph * 1.3) * 0.055 * tEnv;
+          rz = Math.sin(t * (63.0 + (i % 3) * 13.0) + ph * 0.8) * 0.042 * tEnv;
+          rr = Math.sin(t * (90.0 + (i % 5) * 12.0) + ph) * 0.24 * tEnv;
+        }
+        sh.mesh.position.set(
+          sh.baseX + wave * 0.55 + rx,
+          sh.baseY + wave2 * 0.85 + surgeFloat + ry,
+          sh.baseZ + wave * 0.65 + rz
+        );
+        sh.mesh.rotation.set(
+          sh.baseRotX + wave * 1.4 + rr * 0.85,
+          sh.baseRotY + wave2 * 1.6 + rr * 0.65,
+          sh.baseRotZ + wave * 0.9 + rr
+        );
+      }
+    },
     loadArt: async () => { const res = await loadFirstImage(['/assets/slate-stele-pale.webp']); if (res?.img) buildFromSource(res.img, true); },
   };
 }
@@ -1415,6 +1586,7 @@ export function buildArchiveStation(renderer, disposables) {
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4b068, metalness: 0.88, roughness: 0.28 });
     const leatherEdgeMat = new THREE.MeshStandardMaterial({ color: 0x5c3d2d, map: gussetPBR.map, normalMap: gussetPBR.normalMap, normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.82, metalness: 0.03 });
     const leatherGussetMat = new THREE.MeshStandardMaterial({ color: 0xdccbc0, map: gussetPBR.map, normalMap: gussetPBR.normalMap, normalScale: new THREE.Vector2(0.36, 0.36), roughness: 0.80, metalness: 0.04 });
+    const oxbloodDividerMat = new THREE.MeshStandardMaterial({ color: 0x4c1d18, roughness: 0.72, metalness: 0.04 });
     const ribbonMat = new THREE.MeshStandardMaterial({ color: 0x7c1f1b, roughness: 0.65, metalness: 0.05, side: THREE.DoubleSide });
 
     const backShape = createFolioRectShape(FW, FH, 0.16);
@@ -1425,7 +1597,7 @@ export function buildArchiveStation(renderer, disposables) {
 
     const backFaceGeo = createNormalizedShapeFace(backShape, FW, FH);
     const backFace = new THREE.Mesh(backFaceGeo, new THREE.MeshStandardMaterial({ map: interiorMaps.map, normalMap: interiorMaps.normalMap, roughness: 0.92 }));
-    backFace.position.set(0, -0.22, BACK_Z + 0.057); turnGroup.add(backFace);
+    backFace.position.set(0, -0.22, BACK_Z + 0.057); turnGroup.add(backFace); grabbableMeshes.push(backFace);
 
     const rearCover = new THREE.Mesh(backFaceGeo, new THREE.MeshStandardMaterial({
       map: rearCoverMaps.map, normalMap: rearCoverMaps.normalMap, roughnessMap: rearCoverMaps.roughnessMap, roughness: 1.0,
@@ -1441,11 +1613,120 @@ export function buildArchiveStation(renderer, disposables) {
     const bot = new THREE.Mesh(new THREE.BoxGeometry(FW - 0.06, 0.075, gussetDepth + 0.02), leatherGussetMat);
     bot.position.set(0, pocketY - POCKET_H / 2 + 0.015, gussetMidZ); turnGroup.add(bot);
 
-    [-1, 1].forEach((sign) => {
-      const side = new THREE.Mesh(new THREE.BoxGeometry(0.08, gussetH, gussetDepth + 0.02), leatherGussetMat); side.position.set(sign * (FW * 0.5 - 0.02), pocketY, gussetMidZ); turnGroup.add(side);
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.22, gussetDepth + 0.06), leatherEdgeMat); strap.position.set(sign * (FW * 0.5 + 0.035), pocketY + 0.24, gussetMidZ); turnGroup.add(strap);
-      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.24), brassMat); buckle.position.set(sign * (FW * 0.5 + 0.048), pocketY + 0.24, gussetMidZ); turnGroup.add(buckle);
+    // 4 protective antique-brass purse feet beneath the stitched leather rail
+    const footGeo = new THREE.CylinderGeometry(0.055, 0.072, 0.05, 16);
+    [-FW * 0.36, -FW * 0.12, FW * 0.12, FW * 0.36].forEach((fx) => {
+      const foot = new THREE.Mesh(footGeo, brassMat);
+      foot.position.set(fx, pocketY - POCKET_H / 2 - 0.032, gussetMidZ);
+      turnGroup.add(foot);
     });
+
+    // Sculpted 3-pleat accordion leather gussets, brass seam rivets, cinch straps, buckles & rim caps (matches Classical!)
+    const buildAccordionSide = (sign) => {
+      const sideGrp = new THREE.Group();
+      const pleatShape = new THREE.Shape();
+      const d = gussetDepth * 0.5;
+      const wall = 0.048;
+      const inD = 0.085;
+      pleatShape.moveTo(0, -d);
+      pleatShape.lineTo(wall, -d);
+      pleatShape.lineTo(wall - inD * 0.7, -d * 0.48);
+      pleatShape.lineTo(wall + 0.018, 0);
+      pleatShape.lineTo(wall - inD * 0.7, d * 0.48);
+      pleatShape.lineTo(wall, d);
+      pleatShape.lineTo(0, d);
+      pleatShape.lineTo(-0.042, d * 0.48);
+      pleatShape.lineTo(-0.018, 0);
+      pleatShape.lineTo(-0.042, -d * 0.48);
+      pleatShape.closePath();
+
+      const pleatGeo = new THREE.ExtrudeGeometry(pleatShape, {
+        depth: gussetH,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        bevelSegments: 2,
+      });
+      pleatGeo.rotateX(-Math.PI / 2);
+
+      const pleatMesh = new THREE.Mesh(pleatGeo, leatherGussetMat);
+      if (sign < 0) pleatMesh.rotation.y = Math.PI;
+      pleatMesh.position.set(sign * (FW * 0.5 - 0.018), pocketY - gussetH * 0.5, gussetMidZ);
+      sideGrp.add(pleatMesh);
+
+      const rivetGeo = new THREE.SphereGeometry(0.022, 10, 8);
+      for (let r = 0; r < 5; r++) {
+        const ry = pocketY - gussetH * 0.40 + (r / 4) * (gussetH * 0.80);
+        [-d + 0.045, d - 0.045].forEach((rz) => {
+          const rv = new THREE.Mesh(rivetGeo, brassMat);
+          rv.scale.set(0.65, 1.0, 1.0);
+          rv.position.set(sign * (FW * 0.5 + 0.036), ry, gussetMidZ + rz);
+          sideGrp.add(rv);
+        });
+      }
+
+      const strapGeo = new THREE.BoxGeometry(0.032, 0.22, gussetDepth + 0.05);
+      const strap = new THREE.Mesh(strapGeo, leatherEdgeMat);
+      strap.position.set(sign * (FW * 0.5 + 0.040), pocketY + 0.24, gussetMidZ);
+      sideGrp.add(strap);
+
+      const buckleGeo = new THREE.TorusGeometry(0.115, 0.018, 10, 4);
+      buckleGeo.rotateY(Math.PI / 2);
+      buckleGeo.rotateX(Math.PI / 4);
+      const buckle = new THREE.Mesh(buckleGeo, brassMat);
+      buckle.scale.set(1.0, 1.25, 0.92);
+      buckle.position.set(sign * (FW * 0.5 + 0.056), pocketY + 0.24, gussetMidZ);
+      sideGrp.add(buckle);
+
+      const pinGeo = new THREE.CylinderGeometry(0.010, 0.010, 0.14, 8);
+      pinGeo.rotateX(Math.PI / 2);
+      const pin = new THREE.Mesh(pinGeo, brassMat);
+      pin.position.set(sign * (FW * 0.5 + 0.062), pocketY + 0.24, gussetMidZ);
+      sideGrp.add(pin);
+
+      const rimCapGeo = new THREE.BoxGeometry(0.072, 0.042, gussetDepth + 0.04);
+      const rimCap = new THREE.Mesh(rimCapGeo, brassMat);
+      rimCap.position.set(sign * (FW * 0.5 + 0.008), pocketY + gussetH * 0.5 + 0.012, gussetMidZ);
+      sideGrp.add(rimCap);
+
+      disposables.push(pleatGeo, rivetGeo, strapGeo, buckleGeo, pinGeo, rimCapGeo);
+      return sideGrp;
+    };
+
+    turnGroup.add(buildAccordionSide(-1), buildAccordionSide(1));
+
+    // Two sculpted oxblood internal leather dividers with low center trough + brass wing rim caps
+    const divHalfW = (FW - 0.12) * 0.5;
+    const divBotY = -1.95;
+    const divMidY = -0.44;
+    const divWingY = 0.80;
+    const divShape = new THREE.Shape();
+    divShape.moveTo(-divHalfW, divBotY);
+    divShape.lineTo(divHalfW, divBotY);
+    divShape.lineTo(divHalfW, divWingY - 0.04);
+    divShape.quadraticCurveTo(divHalfW, divWingY, divHalfW - 0.04, divWingY);
+    divShape.lineTo(divHalfW - 0.17, divWingY);
+    divShape.bezierCurveTo(divHalfW - 0.25, divWingY, divHalfW - 0.22, divMidY, divHalfW - 0.36, divMidY);
+    divShape.lineTo(-(divHalfW - 0.36), divMidY);
+    divShape.bezierCurveTo(-(divHalfW - 0.22), divMidY, -(divHalfW - 0.25), divWingY, -(divHalfW - 0.17), divWingY);
+    divShape.lineTo(-(divHalfW - 0.04), divWingY);
+    divShape.quadraticCurveTo(-divHalfW, divWingY, -divHalfW, divWingY - 0.04);
+    divShape.closePath();
+
+    const divGeo = new THREE.ExtrudeGeometry(divShape, { depth: 0.022, bevelEnabled: false, curveSegments: 16 });
+    divGeo.translate(0, 0, -0.011);
+    const divTrimGeo = new THREE.BoxGeometry(0.18, 0.018, 0.026);
+    [-0.135, 0.095].forEach((dz) => {
+      const div = new THREE.Mesh(divGeo, oxbloodDividerMat);
+      div.position.set(0, 0, dz);
+      turnGroup.add(div);
+      [-1, 1].forEach((sx) => {
+        const trim = new THREE.Mesh(divTrimGeo, brassMat);
+        trim.position.set(sx * (divHalfW - 0.11), divWingY + 0.005, dz);
+        turnGroup.add(trim);
+      });
+    });
+    disposables.push(footGeo, divGeo, divTrimGeo, oxbloodDividerMat);
 
     const paperW = 1.98, paperH = 2.74, PACKET_D = 0.132;
     const specs = [
@@ -1468,55 +1749,133 @@ export function buildArchiveStation(renderer, disposables) {
       map: subSheetTex, color: 0xcdbfa3, roughness: 0.95, metalness: 0.01, side: THREE.DoubleSide,
     });
 
-    // Physically bounded cast-shadow texture applied ONLY onto overlapping dossier faces (ZERO spill in empty air!)
-    const overlapShadowCv = makeCanvas(256, 256);
-    {
-      const oc = overlapShadowCv.getContext('2d');
-      oc.clearRect(0, 0, 256, 256);
-      // Soft dark cast shadow hugging the left overlap edge + bottom leather pocket lip
-      const gx = oc.createLinearGradient(0, 0, 125, 0);
-      gx.addColorStop(0.00, 'rgba(14, 9, 5, 0.56)');
-      gx.addColorStop(0.32, 'rgba(18, 12, 7, 0.34)');
-      gx.addColorStop(0.72, 'rgba(20, 13, 8, 0.10)');
-      gx.addColorStop(1.00, 'rgba(20, 13, 8, 0)');
-      oc.fillStyle = gx;
-      oc.fillRect(0, 0, 130, 256);
-    }
-    const overlapShadowTex = new THREE.CanvasTexture(overlapShadowCv);
+    // Analytical soft cast-shadow shader mirroring Classic's upper-left lamp (-2.9, 4.6, 6.2) PCFSoftShadowMap:
+    //  - Zero shadow-map overhead or spill into empty air (meshes reuse exact paper/leather geometry)
+    //  - Tracks each lifted/tilted file packet + index tab in real time onto neighbors & backboard
+    //  - Tracks the real curved leather pocket lip & central U-notch in folio-local coordinates!
+    const SHADOW_VERT = /* glsl */ `
+      uniform vec3 uSelfPos;
+      uniform float uSelfRotZ;
+      varying vec3 vFolioPos;
+      void main() {
+        vec2 pl = position.xy;
+        float cs = cos(uSelfRotZ);
+        float sn = sin(uSelfRotZ);
+        vFolioPos = vec3(
+          uSelfPos.x + cs * pl.x - sn * pl.y,
+          uSelfPos.y + sn * pl.x + cs * pl.y,
+          uSelfPos.z + position.z
+        );
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
 
-    const pocketLipShadowCv = makeCanvas(256, 256);
-    {
-      const pc = pocketLipShadowCv.getContext('2d');
-      pc.clearRect(0, 0, 256, 256);
-      // Soft ambient occlusion darkening the lower portion of each dossier tucked inside the leather pocket
-      const gy = pc.createLinearGradient(0, 118, 0, 256);
-      gy.addColorStop(0.00, 'rgba(12, 8, 5, 0)');
-      gy.addColorStop(0.30, 'rgba(14, 9, 5, 0.24)');
-      gy.addColorStop(0.68, 'rgba(10, 6, 3, 0.52)');
-      gy.addColorStop(1.00, 'rgba(8, 5, 3, 0.72)');
-      pc.fillStyle = gy;
-      pc.fillRect(0, 118, 256, 138);
-    }
-    const pocketLipShadowTex = new THREE.CanvasTexture(pocketLipShadowCv);
+    const SHADOW_FRAG = /* glsl */ `
+      precision highp float;
+      varying vec3 vFolioPos;
 
-    // Backboard ambient occlusion behind the 3 tucked dossiers onto the interior leather board
-    const backAOcv = makeCanvas(512, 256);
-    {
-      const bc = backAOcv.getContext('2d');
-      const bg = bc.createRadialGradient(256, 148, 40, 256, 148, 238);
-      bg.addColorStop(0.0, 'rgba(8, 5, 3, 0.52)');
-      bg.addColorStop(0.65, 'rgba(10, 6, 3, 0.24)');
-      bg.addColorStop(1.0, 'rgba(10, 6, 3, 0)');
-      bc.fillStyle = bg;
-      bc.fillRect(0, 0, 512, 256);
+      uniform vec3 uCasterPos[3];
+      uniform float uCasterRotZ[3];
+      uniform float uCasterEnabled[3];
+      uniform vec2 uPaperHalf;
+      uniform float uPocketEnabled;
+      uniform float uPocketTopY;
+      uniform float uPocketNotchHalfW;
+      uniform float uPocketNotchDepth;
+      uniform float uShadowStrength;
+
+      const vec2 LIGHT_SLOPE = vec2(0.468, -0.742); // offset per +dz behind caster (lamp at -2.9, 4.6, 6.2)
+
+      float sdRoundBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + vec2(r);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+      }
+
+      float castPacketShadow(vec2 p, vec3 cPos, float cRot, float receiverZ) {
+        float dz = cPos.z - receiverZ;
+        if (dz <= 0.01) return 0.0;
+        vec2 shifted = cPos.xy + LIGHT_SLOPE * dz;
+        vec2 d = p - shifted;
+        float cs = cos(-cRot);
+        float sn = sin(-cRot);
+        vec2 lp = vec2(cs * d.x - sn * d.y, sn * d.x + cs * d.y);
+        float dBody = sdRoundBox(lp, uPaperHalf, 0.028);
+        // Include the left-aligned index tab silhouette so lifted tabs cast matching shadows
+        float dTab = sdRoundBox(lp - vec2(-uPaperHalf.x * 0.34, uPaperHalf.y + 0.088), vec2(uPaperHalf.x * 0.56, 0.105), 0.042);
+        float sd = min(dBody, dTab);
+        float softness = clamp(0.11 + dz * 0.42, 0.11, 0.40);
+        float cov = 1.0 - smoothstep(-0.02, softness, sd);
+        float falloff = clamp(1.0 - dz * 0.22, 0.48, 1.0);
+        return cov * falloff;
+      }
+
+      void main() {
+        float castA = 0.0;
+        for (int i = 0; i < 3; i++) {
+          if (uCasterEnabled[i] > 0.5) {
+            castA = max(castA, castPacketShadow(vFolioPos.xy, uCasterPos[i], uCasterRotZ[i], vFolioPos.z));
+          }
+        }
+        float alpha = castA * uShadowStrength;
+
+        if (uPocketEnabled > 0.5) {
+          float nx = clamp(abs(vFolioPos.x) / uPocketNotchHalfW, 0.0, 1.0);
+          float notch = pow(max(0.0, 0.5 + 0.5 * cos(nx * 3.14159265)), 1.55) * uPocketNotchDepth;
+          float lipY = uPocketTopY - notch;
+          float belowLip = lipY - vFolioPos.y;
+          // Stationary leather rim shadow & deeper cavity AO (zero bleed above visible leather lip!)
+          float lipCast = smoothstep(-0.025, 0.24, belowLip) * 0.44;
+          float cavityAO = smoothstep(0.08, 0.86, belowLip) * 0.36;
+          alpha = 1.0 - (1.0 - alpha) * (1.0 - (lipCast + cavityAO));
+        }
+
+        if (alpha <= 0.004) discard;
+        gl_FragColor = vec4(0.032, 0.018, 0.009, clamp(alpha, 0.0, 0.82));
+      }
+    `;
+
+    const pocketTopY = pocketY + POCKET_H * 0.5;
+    const pocketNotchHalfW = POCKET_W * 0.125;
+    const pocketNotchDepth = POCKET_H * 0.165;
+
+    function createFolioShadowMat(selfPos, selfRotZ, casterMask, opts = {}) {
+      return new THREE.ShaderMaterial({
+        vertexShader: SHADOW_VERT,
+        fragmentShader: SHADOW_FRAG,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: opts.polygonOffsetFactor ?? -2,
+        polygonOffsetUnits: opts.polygonOffsetUnits ?? -2,
+        side: THREE.FrontSide,
+        uniforms: {
+          uSelfPos: { value: selfPos.clone() },
+          uSelfRotZ: { value: selfRotZ },
+          uCasterPos: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+          uCasterRotZ: { value: [0, 0, 0] },
+          uCasterEnabled: { value: casterMask },
+          uPaperHalf: { value: new THREE.Vector2(paperW * 0.5, paperH * 0.5) },
+          uPocketEnabled: { value: opts.pocketEnabled ? 1.0 : 0.0 },
+          uPocketTopY: { value: pocketTopY },
+          uPocketNotchHalfW: { value: pocketNotchHalfW },
+          uPocketNotchDepth: { value: pocketNotchDepth },
+          uShadowStrength: { value: opts.strength ?? 0.62 },
+        },
+      });
     }
-    const backAOTex = new THREE.CanvasTexture(backAOcv);
-    const backAOGeo = new THREE.PlaneGeometry(FW * 0.92, FH * 0.84);
-    const backAOMat = new THREE.MeshBasicMaterial({ map: backAOTex, transparent: true, depthWrite: false });
-    const backAOMesh = new THREE.Mesh(backAOGeo, backAOMat);
-    backAOMesh.position.set(0, -0.14, BACK_Z + 0.062);
-    turnGroup.add(backAOMesh);
-    disposables.push(subSheetTex, subSheetMat, overlapShadowTex, pocketLipShadowTex, backAOTex, backAOGeo, backAOMat);
+
+    // Interior leather backboard receives crisp dynamic shadows from ALL 3 dossiers + tabs!
+    const backShadowMat = createFolioShadowMat(
+      new THREE.Vector3(0, -0.22, BACK_Z + 0.062),
+      0,
+      [1, 1, 1],
+      { pocketEnabled: true, strength: 0.66, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }
+    );
+    const backShadowMesh = new THREE.Mesh(backFaceGeo, backShadowMat);
+    backShadowMesh.position.set(0, -0.22, BACK_Z + 0.062);
+    turnGroup.add(backShadowMesh);
+    const allShadowMats = [backShadowMat];
+    disposables.push(subSheetTex, subSheetMat, backShadowMat);
 
     PROJECT_ARTIFACTS.forEach((art, idx) => {
       const sp = specs[idx];
@@ -1534,8 +1893,9 @@ export function buildArchiveStation(renderer, disposables) {
         map: pMaps.map, normalMap: pMaps.normalMap, normalScale: new THREE.Vector2(0.16, 0.16),
         color: new THREE.Color().setScalar(sp.restTint), roughness: 0.92, side: THREE.FrontSide,
       });
+      const mainZ = PACKET_D * 0.5 + 0.008;
       const frontMesh = new THREE.Mesh(mainGeo, frontMat);
-      frontMesh.position.z = PACKET_D * 0.5 + 0.008; frontMesh.userData.station = 'archive'; frontMesh.userData.artifactIdx = idx;
+      frontMesh.position.z = mainZ; frontMesh.userData.station = 'archive'; frontMesh.userData.artifactIdx = idx;
       fGrp.add(frontMesh); grabbableMeshes.push(frontMesh);
 
       const backMat = new THREE.MeshStandardMaterial({
@@ -1545,25 +1905,19 @@ export function buildArchiveStation(renderer, disposables) {
       backMesh.position.z = -(PACKET_D * 0.5 + 0.008); backMesh.userData.station = 'archive'; backMesh.userData.artifactIdx = idx;
       fGrp.add(backMesh); grabbableMeshes.push(backMesh);
 
-      // Physically exact pocket-lip recess shadow hugging the curved front face of this dossier (ZERO air spill!)
-      const lipShadowMat = new THREE.MeshBasicMaterial({
-        map: pocketLipShadowTex, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-      });
-      const lipShadowMesh = new THREE.Mesh(mainGeo, lipShadowMat);
-      lipShadowMesh.position.z = PACKET_D * 0.5 + 0.012;
-      fGrp.add(lipShadowMesh);
-
-      // Physically exact cast shadow from the overlapping front dossier (File 0 -> File 1, File 1 -> File 2)!
-      let overlapShadowMat = null;
-      if (idx > 0) {
-        overlapShadowMat = new THREE.MeshBasicMaterial({
-          map: overlapShadowTex, transparent: true, opacity: idx === 1 ? 0.86 : 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-        });
-        const ovMesh = new THREE.Mesh(mainGeo, overlapShadowMat);
-        ovMesh.position.z = PACKET_D * 0.5 + 0.014;
-        fGrp.add(ovMesh);
-        disposables.push(overlapShadowMat);
-      }
+      // Exact real-time shadow receiver overlay on this curved paper face:
+      // receives stationary U-notch pocket shadow + dynamic cast shadows from every packet in front!
+      const casterMask = [idx > 0 ? 1 : 0, idx > 1 ? 1 : 0, 0];
+      const shadowOverlayMat = createFolioShadowMat(
+        new THREE.Vector3(sp.x, sp.y, sp.z + mainZ),
+        sp.rotZ,
+        casterMask,
+        { pocketEnabled: true, strength: 0.58 }
+      );
+      const shadowOverlayMesh = new THREE.Mesh(mainGeo, shadowOverlayMat);
+      shadowOverlayMesh.position.z = mainZ + 0.005;
+      fGrp.add(shadowOverlayMesh);
+      allShadowMats.push(shadowOverlayMat);
 
       // Solid Extruded File Tab (Front + Right-Reading Rear + thickness matching Classic!)
       const tabW = paperW * 0.56, tabH = 0.21;
@@ -1612,16 +1966,34 @@ export function buildArchiveStation(renderer, disposables) {
         group: fGrp,
         spec: sp,
         mats: [frontMat, backMat, tabFrontMat, tabBackMat],
-        lipShadowMat,
-        overlapShadowMat,
+        shadowOverlayMat,
+        mainZ,
         lift: 0,
+        shiftX: 0,
+        shiftZ: 0,
+        rotZ: sp.rotZ,
         tint: sp.restTint,
       });
       disposables.push(
-        mainGeo, frontMat, backMat, lipShadowMat, tabGeo, tabBodyGeo, tabFrontMat, tabBackMat,
+        mainGeo, frontMat, backMat, shadowOverlayMat, tabGeo, tabBodyGeo, tabFrontMat, tabBackMat,
         underGeoA, underGeoB, underGeoC, pMaps.map, pMaps.normalMap, backPaperTex, tabFrontTex, tabBackTex
       );
     });
+
+    // Save ref so update() feeds live caster transforms to backShadowMat + all per-sheet overlays
+    turnGroup.userData.allShadowMats = allShadowMats;
+    const syncFolioShadows = () => {
+      for (let s = 0; s < allShadowMats.length; s++) {
+        const u = allShadowMats[s].uniforms;
+        for (let c = 0; c < fileEntries.length; c++) {
+          const cf = fileEntries[c];
+          u.uCasterPos.value[c].set(cf.group.position.x, cf.group.position.y, cf.group.position.z);
+          u.uCasterRotZ.value[c] = cf.group.rotation.z;
+        }
+      }
+    };
+    turnGroup.userData.syncFolioShadows = syncFolioShadows;
+    syncFolioShadows();
 
     const pocketShape = createPocketShape(POCKET_W, POCKET_H, 0.17);
     const pocketGeo = new THREE.ExtrudeGeometry(pocketShape, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.024, bevelSize: 0.024, bevelSegments: 4, curveSegments: 24 });
@@ -1656,36 +2028,90 @@ export function buildArchiveStation(renderer, disposables) {
 
   buildFolio();
 
+  // Zero-cost soft contact shadow grounded on the mahogany Archive table (top y = -2.37)
+  const tableShadowCv = makeCanvas(256, 128);
+  {
+    const tc = tableShadowCv.getContext('2d');
+    const tg = tc.createRadialGradient(128, 64, 16, 128, 64, 120);
+    tg.addColorStop(0.0, 'rgba(6, 3, 2, 0.78)');
+    tg.addColorStop(0.55, 'rgba(8, 4, 2, 0.42)');
+    tg.addColorStop(1.0, 'rgba(8, 4, 2, 0)');
+    tc.fillStyle = tg;
+    tc.fillRect(0, 0, 256, 128);
+  }
+  const tableShadowTex = new THREE.CanvasTexture(tableShadowCv);
+  const tableShadowGeo = new THREE.PlaneGeometry(7.8, 2.35);
+  tableShadowGeo.rotateX(-Math.PI / 2);
+  const tableShadowMat = new THREE.MeshBasicMaterial({ map: tableShadowTex, transparent: true, opacity: 0.85, depthWrite: false });
+  const tableShadowMesh = new THREE.Mesh(tableShadowGeo, tableShadowMat);
+  tableShadowMesh.position.set(0.14, -2.362, 0.0);
+  root.add(tableShadowMesh);
+  disposables.push(tableShadowTex, tableShadowGeo, tableShadowMat);
+
   return {
     root, tiltGroup, turnGroup,
     getHitTargets: () => grabbableMeshes,
-    update: (dt, hoveredIdx) => {
-      const k = 1 - Math.exp(-dt * 12);
+    update: (dt, hoveredIdx, yawAngle = 0) => {
+      const k = 1 - Math.exp(-dt * 9.5);
+      const faceScale = Math.abs(Math.cos(yawAngle));
+      tableShadowMesh.scale.x = lerp(0.32, 1.0, faceScale);
+      tableShadowMesh.scale.z = lerp(1.55, 1.0, faceScale);
+      let anyMoved = false;
       for (let i = 0; i < fileEntries.length; i++) {
         const f = fileEntries[i];
         const isHov = hoveredIdx === i;
-        const targetLift = isHov ? 0.64 : 0;
-        const targetTint = isHov ? 1.04 : f.spec.restTint;
+        const targetLift = isHov ? 0.56 : 0.0;
+        const targetRot = isHov ? f.spec.hoverRotZ : f.spec.rotZ;
+        // Safe Z stratum (+0.022) keeps File 0 cleanly behind the front pocket (0.296 < 0.312)
+        const targetShiftZ = isHov ? 0.022 : 0.0;
+
+        let targetShiftX = 0;
+        let targetTint = f.spec.restTint;
+        if (hoveredIdx >= 0) {
+          if (isHov) {
+            targetTint = 1.03;
+          } else {
+            targetShiftX = i < hoveredIdx ? -0.09 : 0.09;
+            targetTint = f.spec.restTint * 0.88;
+          }
+        }
+
+        if (
+          Math.abs(targetLift - f.lift) > 0.0005 ||
+          Math.abs(targetShiftX - f.shiftX) > 0.0005 ||
+          Math.abs(targetShiftZ - f.shiftZ) > 0.0005 ||
+          Math.abs(targetRot - f.rotZ) > 0.0005
+        ) {
+          anyMoved = true;
+        }
+
         f.lift += (targetLift - f.lift) * k;
+        f.shiftX += (targetShiftX - f.shiftX) * k;
+        f.shiftZ += (targetShiftZ - f.shiftZ) * k;
+        f.rotZ += (targetRot - f.rotZ) * k;
         f.tint += (targetTint - f.tint) * k;
-        const liftFrac = clamp(f.lift / 0.64, 0, 1);
 
         f.group.position.set(
-          f.spec.x + (i === 0 ? -0.06 : i === 2 ? 0.06 : 0) * liftFrac,
+          f.spec.x + f.shiftX,
           f.spec.y + f.lift,
-          f.spec.z + 0.05 * liftFrac
+          f.spec.z + f.shiftZ
         );
-        f.group.rotation.z = lerp(f.spec.rotZ, f.spec.hoverRotZ, liftFrac);
+        f.group.rotation.z = f.rotZ;
         for (let m = 0; m < f.mats.length; m++) {
           f.mats[m].color.setScalar(f.tint);
         }
-        // As a dossier rises out of the leather pocket, its pocket-lip occlusion softens naturally!
-        f.lipShadowMat.opacity = lerp(0.88, 0.24, liftFrac);
-        // And when the front overlapping file lifts up, its cast shadow on the next file softens!
-        if (f.overlapShadowMat && i > 0) {
-          const prevLift = clamp(fileEntries[i - 1].lift / 0.64, 0, 1);
-          f.overlapShadowMat.opacity = (i === 1 ? 0.86 : 0.78) * (1 - prevLift * 0.62) * (1 - liftFrac * 0.45);
-        }
+
+        // Update this receiver's own folio-space coordinates for exact pocket-lip & overlap projection
+        f.shadowOverlayMat.uniforms.uSelfPos.value.set(
+          f.group.position.x,
+          f.group.position.y,
+          f.group.position.z + f.mainZ
+        );
+        f.shadowOverlayMat.uniforms.uSelfRotZ.value = f.rotZ;
+      }
+
+      if (anyMoved && typeof turnGroup.userData.syncFolioShadows === 'function') {
+        turnGroup.userData.syncFolioShadows();
       }
     },
     loadArt: async () => {
@@ -1748,6 +2174,61 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
   }));
   glassMesh.position.set(0, -0.01, -0.012); glassMesh.userData.station = 'parlor'; turnGroup.add(glassMesh);
 
+  // Realistic 3D GLSL liquid-mercury ripple / vapor / caustic / breath overlay (hidden when idle!)
+  if (typeof glassEngine.mountDiviningOverlay === 'function') {
+    const divMesh = glassEngine.mountDiviningOverlay(glassGeo);
+    divMesh.position.set(0, -0.01, -0.010);
+    divMesh.renderOrder = 1;
+    turnGroup.add(divMesh);
+    disposables.push(divMesh.material);
+  }
+
+  // Subtle cursor/tilt-linked silver glass bevel sheen right inside the ornate oval rim (1 draw call!)
+  const bevelUniforms = {
+    uLightAng: { value: -2.2 },
+    uFlicker: { value: 1.0 },
+  };
+  const bevelGeo = new THREE.RingGeometry(0.905, 0.996, 72);
+  bevelGeo.scale(MIRROR_W * 0.318, MIRROR_H * 0.348, 1);
+  const bevelMat = new THREE.ShaderMaterial({
+    uniforms: bevelUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vLocal;
+      void main() {
+        vLocal = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying vec2 vLocal;
+      uniform float uLightAng;
+      uniform float uFlicker;
+      void main() {
+        vec2 n = normalize(vec2(vLocal.x / 1.129, vLocal.y / 1.643));
+        float r = length(vec2(vLocal.x / 1.129, vLocal.y / 1.643));
+        float rimBand = smoothstep(0.905, 0.975, r) * smoothstep(1.0, 0.985, r);
+        float ang = atan(n.y, n.x);
+        float d1 = cos(ang - uLightAng);
+        float d2 = cos(ang - (uLightAng + 3.14159265));
+        float arcWarm = pow(max(0.0, d1), 6.0) * 0.42 * uFlicker;
+        float arcCool = pow(max(0.0, d2), 8.0) * 0.28;
+        vec3 col = vec3(1.0, 0.86, 0.62) * arcWarm + vec3(0.78, 0.86, 0.98) * arcCool;
+        float a = (arcWarm + arcCool) * rimBand;
+        if (a <= 0.004) discard;
+        gl_FragColor = vec4(col * rimBand, clamp(a, 0.0, 0.65));
+      }
+    `,
+  });
+  const bevelMesh = new THREE.Mesh(bevelGeo, bevelMat);
+  bevelMesh.position.set(0, -0.01, -0.009);
+  bevelMesh.renderOrder = 1.5;
+  turnGroup.add(bevelMesh);
+  disposables.push(bevelGeo, bevelMat);
+
   // Separate dirty-flagged retina typography plane recessed right inside the silver oval bezel (ZERO per-frame mipmap lag!)
   let textMat = null;
   if (glassEngine.textTex) {
@@ -1782,7 +2263,9 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
     pos.needsUpdate = true; fGeo.computeVertexNormals();
     frameMesh = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({
       map: pbr.map, color: 0xebe6dc, normalMap: pbr.normalMap, normalScale: new THREE.Vector2(1.65, 1.65),
-      metalness: 0.85, roughness: 0.34, transparent: true, alphaTest: 0.18, side: THREE.DoubleSide,
+      metalness: 0.85, roughness: 0.34,
+      emissive: new THREE.Color(0x613914), emissiveIntensity: 0.10,
+      transparent: true, alphaTest: 0.18, side: THREE.DoubleSide,
     }));
     frameMesh.position.z = 0.018; frameMesh.userData.station = 'parlor'; turnGroup.add(frameMesh);
     disposables.push(fGeo, frameMesh.material, pbr.map, pbr.normalMap);
@@ -1799,7 +2282,15 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
 
   return {
     root, tiltGroup, turnGroup, textAnchor, glassEngine, monocle3D, backWrapHinge, mushrooms3D,
-    getHitTargets: () => (frameMesh ? [glassMesh, frameMesh] : [glassMesh]),
+    getHitTargets: () => (frameMesh ? [glassMesh, frameMesh, backPlate, backBezel] : [glassMesh, backPlate, backBezel]),
+    updateLighting: (t, cursorNx, cursorNy, mirrorYaw) => {
+      const flick = 0.84 + Math.sin(t * 7.8) * 0.10 + Math.sin(t * 15.6 + 1.1) * 0.06;
+      if (frameMesh && frameMesh.material) {
+        frameMesh.material.emissiveIntensity = 0.08 + flick * 0.12;
+      }
+      bevelUniforms.uFlicker.value = flick;
+      bevelUniforms.uLightAng.value = -2.25 + (cursorNx - 0.5) * 1.15 - (cursorNy - 0.5) * 0.55 + Math.sin(mirrorYaw) * 0.9;
+    },
     loadArt: async () => {
       const [res] = await Promise.all([
         loadFirstImage(['/assets/mirror-frame.webp']),
