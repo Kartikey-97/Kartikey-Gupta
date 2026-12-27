@@ -58,7 +58,7 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'PyTorch',
         code: 'ML · 01',
         proof:
-          'Hands-on neural architectures from first principles — autograd, CNNs, ResNet transfer learning, and custom loops.',
+          'Hands-on neural architectures from first principles: autograd, CNNs, ResNet transfer learning, and custom loops.',
       },
       {
         id: 'llm-serving',

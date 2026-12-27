@@ -1,0 +1,193 @@
+.mono-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 42% at 22% 0%, rgba(204, 162, 92, 0.11), transparent 64%),
+    #090a0d;
+  color: #ede8df;
+  font-family: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+.mono-shell {
+  width: min(740px, 100%);
+  margin: 0 auto;
+}
+
+.mono-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(200, 169, 106, 0.22);
+  font: 500 10px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.mono-back {
+  color: #e6c98a;
+  text-decoration: none;
+}
+
+.mono-code {
+  color: rgba(237, 232, 223, 0.56);
+}
+
+.mono-header {
+  padding: 28px 0 22px;
+}
+
+.mono-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font: 500 9.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c8a96a;
+  margin-bottom: 8px;
+}
+
+.mono-kicker-grade {
+  white-space: nowrap;
+  color: rgba(237, 232, 223, 0.58);
+}
+
+.mono-title {
+  margin: 0;
+  font: 400 clamp(44px, 11vw, 72px)/0.94 var(--font-instrument-serif), Georgia, serif;
+  letter-spacing: -0.02em;
+  color: #faf5ec;
+}
+
+.mono-thesis {
+  margin: 16px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid #c8a96a;
+  font: italic 500 clamp(19px, 4.8vw, 24px)/1.36 var(--font-cormorant-garamond), Georgia, serif;
+  color: #f3e4be;
+}
+
+.mono-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.mono-btn {
+  padding: 9px 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(200, 169, 106, 0.48);
+  background: rgba(200, 169, 106, 0.12);
+  color: #fff2cf;
+  text-decoration: none;
+  font: 500 10px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mono-btn.ghost {
+  border-color: rgba(237, 232, 223, 0.22);
+  background: transparent;
+  color: rgba(237, 232, 223, 0.86);
+}
+
+.mono-metric-band {
+  margin: 12px 0 22px;
+  padding: 12px 14px;
+  border-radius: 2px;
+  background: rgba(200, 169, 106, 0.08);
+  border: 1px solid rgba(200, 169, 106, 0.24);
+  font: 500 11px/1.45 var(--font-jetbrains-mono), monospace;
+  color: #f2dfb8;
+}
+
+.mono-constraints {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(200, 169, 106, 0.22);
+}
+
+.mono-constraint {
+  padding: 18px 0;
+  border-bottom: 1px solid rgba(200, 169, 106, 0.16);
+}
+
+.mono-label {
+  display: inline-block;
+  font: 500 9.5px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c8a96a;
+  margin-bottom: 8px;
+}
+
+.mono-constraint p {
+  margin: 0;
+  font: 400 15.5px/1.62 var(--font-dm-sans), sans-serif;
+  color: rgba(242, 238, 230, 0.88);
+}
+
+.mono-mechanics {
+  margin-top: 28px;
+  display: grid;
+  gap: 20px;
+}
+
+.mono-block h2 {
+  margin: 0 0 6px;
+  font: 600 11px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #d6b877;
+}
+
+.mono-block p {
+  margin: 0;
+  font: 400 15px/1.62 var(--font-dm-sans), sans-serif;
+  color: rgba(237, 232, 223, 0.82);
+}
+
+.mono-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.mono-tags span {
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid rgba(200, 169, 106, 0.26);
+  background: rgba(200, 169, 106, 0.06);
+  font: 500 10px var(--font-jetbrains-mono), monospace;
+  color: #e8cfa0;
+}
+
+.mono-next {
+  margin-top: 38px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(200, 169, 106, 0.24);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mono-next-link {
+  color: #faf3e5;
+  text-decoration: none;
+  font: 400 28px/1 var(--font-instrument-serif), Georgia, serif;
+}
+
+.mono-next-label {
+  display: block;
+  font: 500 9px var(--font-jetbrains-mono), monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #c8a96a;
+  margin-bottom: 4px;
+}

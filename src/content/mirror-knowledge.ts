@@ -29,7 +29,7 @@ export const ADAM_WARNING_PILLS = ['Do not ask.', 'Stop.', 'He hears.', 'Leave i
 export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   {
     id: 'experience-technoledge',
-    title: 'Software Engineering Intern — Technoledge India Pvt. Ltd.',
+    title: 'Software Engineering Intern at Technoledge India Pvt. Ltd.',
     category: 'experience',
     source_url: '/resume.pdf',
     tags: [
@@ -38,13 +38,13 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'resume', 'parser', 'parsing', 'serverless', 'backend',
     ],
     content:
-      'Kartikey Gupta worked as a Software Engineering Intern at Technoledge India Pvt. Ltd. (Apr 2026 – Jun 2026, India). He architected a deterministic resume parsing engine using PyMuPDF and pdfplumber to extract structured data from complex multi-column resumes without LLM-based parsing, engineered a finite-state machine (FSM) and spatial-shielding layout segmentation integrated with spaCy NER for structured entity extraction, and migrated the pipeline into a production Django backend with strict JSON schemas and serverless deployment optimizations.',
+      'Kartikey Gupta worked as a Software Engineering Intern at Technoledge India Pvt. Ltd. (Apr 2026 to Jun 2026, India). He architected a deterministic resume parsing engine using PyMuPDF and pdfplumber to extract structured data from complex multi-column resumes without LLM-based parsing, engineered a finite-state machine (FSM) and spatial-shielding layout segmentation integrated with spaCy NER for structured entity extraction, and migrated the pipeline into a production Django backend with strict JSON schemas and serverless deployment optimizations.',
     answer:
-      'Kartikey interned as a Software Engineering Intern at Technoledge India (Apr–Jun 2026), building a deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser and migrating it into a serverless-ready production Django backend.',
+      'Kartikey interned as a Software Engineering Intern at Technoledge India (Apr to Jun 2026), building a deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser and migrating it into a serverless-ready production Django backend.',
   },
   {
     id: 'education-abes',
-    title: 'Education — ABES Engineering College (B.Tech CSE)',
+    title: 'Education: ABES Engineering College (B.Tech CSE)',
     category: 'education',
     source_url: '/resume.pdf',
     tags: [
@@ -58,7 +58,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     id: 'phasesight-overview',
-    title: 'PhaseSight — Optical Vibration-Screening Workstation',
+    title: 'PhaseSight: Optical Vibration-Screening Workstation',
     category: 'project',
     source_url: 'https://github.com/Kartikey-97/PhaseSight',
     tags: [
@@ -69,11 +69,11 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     content:
       'PhaseSight (Python, OpenCV, SciPy, NumPy, FastAPI, Next.js 16, SQLite; live at phasesight.vercel.app) is a local, non-contact optical vibration-screening workstation converting webcam, RTSP, and high-speed video into auditable displacement and modal measurements. Its 48-module Python engine combines Scharr structure-tensor gating, cubic B-spline ICGN_2D and Fourier phase-correlation sub-pixel tracking, Target and stationary Anchor ROIs with 3-tier Huber ego-motion rejection, planar homography calibration, Welch CSD/ODS modal analysis, JCGM uncertainty propagation, measurement-reliability gates (signal quality, frequency bounds, correlation, jitter, anchor contamination), and evidence-backed AI fault hypotheses.',
     answer:
-      'PhaseSight is a Python/FastAPI/Next.js optical vibration workstation using Fourier phase correlation, cubic B-spline ICGN_2D tracking, Target/Anchor ROI ego-motion rejection, and Welch ODS — hitting 168 FPS @ 1080p on CPU and 0.9865–0.9948 MAC vs. PCB accelerometers.',
+      'PhaseSight is a Python/FastAPI/Next.js optical vibration workstation using Fourier phase correlation, cubic B-spline ICGN_2D tracking, Target/Anchor ROI ego-motion rejection, and Welch ODS, hitting 168 FPS @ 1080p on CPU and 0.9865 to 0.9948 MAC vs. PCB accelerometers.',
   },
   {
     id: 'phasesight-metrics',
-    title: 'PhaseSight — Benchmarks & Verification',
+    title: 'PhaseSight: Benchmarks & Verification',
     category: 'project',
     source_url: 'https://phasesight.vercel.app/',
     tags: [
@@ -81,13 +81,13 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'tests', 'cpu', 'docker', 'performance', 'metrics', 'numbers', 'results',
     ],
     content:
-      'PhaseSight runs CPU-first at 168 FPS on 1080p H.264 footage (8 sensors, up to 229 FPS for 4 sensors) inside a 225.9 MiB Docker container, achieves 0.00083–0.00101 px RMSE on synthetic benchmarks, matches 200 Hz PCB accelerometers at 0.9865–0.9948 MAC on real 25 FPS DSLR footage (PoliTo CAMELOT), and passes 309/309 automated pytest checks.',
+      'PhaseSight runs CPU-first at 168 FPS on 1080p H.264 footage (8 sensors, up to 229 FPS for 4 sensors) inside a 225.9 MiB Docker container, achieves 0.00083 to 0.00101 px RMSE on synthetic benchmarks, matches 200 Hz PCB accelerometers at 0.9865 to 0.9948 MAC on real 25 FPS DSLR footage (PoliTo CAMELOT), and passes 309/309 automated pytest checks.',
     answer:
-      'PhaseSight hits 168 FPS at 1080p on CPU (8 sensors, 225.9 MiB container), 0.00083–0.00101 px synthetic RMSE, 0.9865–0.9948 MAC vs. 200 Hz PCB accelerometers on real 25 FPS DSLR footage, and 309/309 passing tests.',
+      'PhaseSight hits 168 FPS at 1080p on CPU (8 sensors, 225.9 MiB container), 0.00083 to 0.00101 px synthetic RMSE, 0.9865 to 0.9948 MAC vs. 200 Hz PCB accelerometers on real 25 FPS DSLR footage, and 309/309 passing tests.',
   },
   {
     id: 'manaksetu-overview',
-    title: 'ManakSetu — BIS Procurement Compliance Intelligence',
+    title: 'ManakSetu: BIS Procurement Compliance Intelligence',
     category: 'project',
     source_url: 'https://github.com/Kartikey-97/ManakSetu',
     tags: [
@@ -102,7 +102,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     id: 'manaksetu-ml',
-    title: 'ManakSetu — Random Forest Applicability & Reranking Pipeline',
+    title: 'ManakSetu: Random Forest Applicability & Reranking Pipeline',
     category: 'project',
     source_url: 'https://project-manak-setu.vercel.app/',
     tags: [
@@ -116,7 +116,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     id: 'cybermesh-overview',
-    title: 'CyberMesh — Zero-Trust Service-Mesh Proxy',
+    title: 'CyberMesh: Zero-Trust Service-Mesh Proxy',
     category: 'project',
     source_url: 'https://github.com/Kartikey-97/CyberMesh',
     tags: [
@@ -127,11 +127,11 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     content:
       'CyberMesh (Python, FastAPI, Docker, JWT, DPoP, SSE; live at cyber-mesh.vercel.app, plus cybermesh-sdk on PyPI) is a zero-trust service-mesh proxy implementing RS256 identity verification, DPoP Proof-of-Possession signatures, JTI replay protection, and in-flight service revocation for inter-service traffic, alongside SSE telemetry and auto-learned policies.',
     answer:
-      'CyberMesh is a zero-trust FastAPI service-mesh proxy enforcing RS256 identity, DPoP Proof-of-Possession, JTI replay protection, and instant revocation — measured at 4.90 ms P99 latency with 7/7 attack scenarios blocked (plus cybermesh-sdk on PyPI).',
+      'CyberMesh is a zero-trust FastAPI service-mesh proxy enforcing RS256 identity, DPoP Proof-of-Possession, JTI replay protection, and instant revocation, measured at 4.90 ms P99 latency with 7/7 attack scenarios blocked (plus cybermesh-sdk on PyPI).',
   },
   {
     id: 'cybermesh-benchmarks',
-    title: 'CyberMesh — Latency Benchmarks & Attack Validation',
+    title: 'CyberMesh: Latency Benchmarks & Attack Validation',
     category: 'project',
     source_url: 'https://cyber-mesh.vercel.app/',
     tags: [
@@ -154,13 +154,13 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'flagship', 'showcase', 'summary', 'work',
     ],
     content:
-      'Kartikey’s Python builds span all three flagship projects plus his internship: (1) PhaseSight — Python/OpenCV/SciPy/FastAPI non-contact optical vibration analyzer (168 FPS @ 1080p CPU, 309/309 pytest); (2) ManakSetu — FastAPI/Qdrant/Gemini/Scikit-Learn BIS compliance platform over 1,017 standards + 14-feature Random Forest; (3) CyberMesh — async FastAPI zero-trust RS256/DPoP service-mesh proxy (+3.68 ms P99 overhead, published cybermesh-sdk on PyPI); and (4) at Technoledge India, a deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser migrated to a production Django backend.',
+      'Kartikey’s Python builds span all three flagship projects plus his internship: (1) PhaseSight (Python/OpenCV/SciPy/FastAPI non-contact optical vibration analyzer, 168 FPS @ 1080p CPU, 309/309 pytest); (2) ManakSetu (FastAPI/Qdrant/Gemini/Scikit-Learn BIS compliance platform over 1,017 standards and a 14-feature Random Forest); (3) CyberMesh (async FastAPI zero-trust RS256/DPoP service-mesh proxy, +3.68 ms P99 overhead, published cybermesh-sdk on PyPI); and (4) at Technoledge India, a deterministic PyMuPDF/pdfplumber + FSM + spaCy NER resume parser migrated to a production Django backend.',
     answer:
       'In Python, Kartikey built PhaseSight (OpenCV/SciPy/FastAPI optical vibration analyzer), ManakSetu (FastAPI/Qdrant/Gemini/Scikit-Learn BIS compliance RAG), CyberMesh (async FastAPI RS256/DPoP zero-trust proxy + PyPI SDK), and Technoledge’s Django/spaCy deterministic resume parser.',
   },
   {
     id: 'stack-languages-backend',
-    title: 'Technical Skills — Languages & Backend',
+    title: 'Technical Skills: Languages & Backend',
     category: 'stack',
     source_url: '/resume.pdf',
     tags: [
@@ -171,11 +171,11 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     content:
       'Languages: Python, C++, Java, JavaScript (plus TypeScript and SQL). Backend: FastAPI, Django, REST APIs, WebSockets, and Async Programming. He also builds interactive Next.js/React and Three.js/GLSL frontends.',
     answer:
-      'His core stack spans Python, C++, Java, JavaScript/TypeScript, and SQL — paired with FastAPI, Django, REST APIs, WebSockets, Async Python, PostgreSQL, Qdrant, Redis, Docker, and Gemini/Vertex AI.',
+      'His core stack spans Python, C++, Java, JavaScript/TypeScript, and SQL, paired with FastAPI, Django, REST APIs, WebSockets, Async Python, PostgreSQL, Qdrant, Redis, Docker, and Gemini/Vertex AI.',
   },
   {
     id: 'stack-ai-ml',
-    title: 'Technical Skills — AI, ML & Vector Search',
+    title: 'Technical Skills: AI, ML & Vector Search',
     category: 'stack',
     source_url: '/resume.pdf',
     tags: [
@@ -190,7 +190,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
   },
   {
     id: 'stack-security-infra',
-    title: 'Technical Skills — Security, Data & Infrastructure',
+    title: 'Technical Skills: Security, Data & Infrastructure',
     category: 'stack',
     source_url: '/resume.pdf',
     tags: [
@@ -214,7 +214,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'competitive', 'programming', 'dsa', 'leetcode', 'ranker', 'white-box',
     ],
     content:
-      'Achievements: (1) Winner (1st place) — Smart ABES Hackathon 2026 for building a heuristic white-box resume ranker; (2) Top 25 — InnovaHack Chapter 1 national-level hackathon; (3) CodeChef Highest Rating: 1615.',
+      'Achievements: (1) Winner (1st place), Smart ABES Hackathon 2026 for building a heuristic white-box resume ranker; (2) Top 25, InnovaHack Chapter 1 national-level hackathon; (3) CodeChef Highest Rating: 1615.',
     answer:
       'He won 1st place at Smart ABES Hackathon 2026 (white-box heuristic resume ranker), placed Top 25 at the national InnovaHack Chapter 1, and reached a 1615 peak rating on CodeChef.',
   },
@@ -228,7 +228,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'oracle', 'foundations', 'associate', 'blockchain', 'cyfrin', 'updraft',
     ],
     content:
-      'Certifications: Oracle Certified Foundations Associate, and Blockchain Basics — Cyfrin Updraft.',
+      'Certifications: Oracle Certified Foundations Associate, and Blockchain Basics (Cyfrin Updraft).',
     answer:
       'Kartikey holds the Oracle Certified Foundations Associate certification and Blockchain Basics from Cyfrin Updraft.',
   },
@@ -242,9 +242,9 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
       'strengths', 'why', 'hire', 'p99', 'deterministic', 'inspectable', 'local-first',
     ],
     content:
-      'Kartikey Gupta is a CSE undergraduate at ABES Engineering College (8.05 CGPA) and former Technoledge SWE Intern specializing in backend architecture, grounded AI/RAG systems, and zero-trust security. He prefers inspectable deterministic mechanics over black boxes — measuring p99 tail latency instead of averages and enforcing strict schemas and memory budgets.',
+      'Kartikey Gupta is a CSE undergraduate at ABES Engineering College (8.05 CGPA) and former Technoledge SWE Intern specializing in backend architecture, grounded AI/RAG systems, and zero-trust security. He prefers inspectable deterministic mechanics over black boxes, measuring p99 tail latency instead of averages and enforcing strict schemas and memory budgets.',
     answer:
-      'Kartikey is a CSE undergrad (8.05 CGPA, ex-Technoledge SWE Intern) focused on deterministic backend architecture, grounded RAG, and zero-trust security — measuring p99 latency and clean mechanics over black boxes.',
+      'Kartikey is a CSE undergrad (8.05 CGPA, ex-Technoledge SWE Intern) focused on deterministic backend architecture, grounded RAG, and zero-trust security, measuring p99 latency and clean mechanics over black boxes.',
   },
   {
     id: 'contact-availability',

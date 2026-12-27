@@ -51,7 +51,7 @@ export const RECORD_ITEMS: RecordItem[] = [
     id: 'experience',
     tag: 'EXPERIENCE',
     title: 'SWE Intern · Technoledge India',
-    meta: 'Apr–Jun 2026 · Django & NLP Parser',
+    meta: 'Apr to Jun 2026 · Django & NLP Parser',
   },
   {
     id: 'education',
