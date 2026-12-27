@@ -287,16 +287,17 @@ export function mountHeroEngine({ isDev = false } = {}) {
   };
 
   function isPointerOverCard(clientX, clientY) {
+    // Use cardCanvas's actual layout rect instead of window.innerHeight so iOS dynamic toolbars never shift top-half hits!
+    const rect = cardCanvas.getBoundingClientRect();
+    const w = Math.max(rect.width, 1);
+    const h = Math.max(rect.height, 1);
+    ndc.x = ((clientX - rect.left) / w) * 2 - 1;
+    ndc.y = -((clientY - rect.top) / h) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
     if (hitPlaneMesh) {
-      ndc.x = (clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-      ndc.y = -(clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
-      raycaster.setFromCamera(ndc, camera);
       return raycaster.intersectObject(hitPlaneMesh, false).length > 0;
     }
     if (!frontMesh || !backMesh) return false;
-    ndc.x = (clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-    ndc.y = -(clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
     return raycaster.intersectObjects([frontMesh, backMesh], false).length > 0;
   }
 
@@ -409,10 +410,10 @@ export function mountHeroEngine({ isDev = false } = {}) {
       drag.totalDist = Math.hypot(dxFromStart, dyFromStart);
 
       if (drag.mode === 'pending') {
-        const threshold = drag.isTouch ? 8 : 3;
+        const threshold = drag.isTouch ? 7 : 3;
         if (drag.totalDist >= threshold) {
-          if (drag.isTouch && Math.abs(dyFromStart) > Math.abs(dxFromStart) * 1.1) {
-            // Vertical swipe on touch -> abort grab so native scroll stays silky
+          if (drag.isTouch && Math.abs(dyFromStart) > Math.abs(dxFromStart) * 1.55) {
+            // Clear vertical swipe on touch -> abort grab so native scroll stays silky
             drag.mode = 'idle';
             drag.pointerId = null;
           } else {

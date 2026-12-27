@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { WorldExperience } from '@/world/WorldExperience';
+import { PortfolioEntry } from '@/components/PortfolioEntry';
 
 export const metadata: Metadata = {
   title: 'Kartikey Gupta | Backend & AI Systems',
@@ -22,5 +22,5 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
-  return <WorldExperience />;
+  return <PortfolioEntry />;
 }
