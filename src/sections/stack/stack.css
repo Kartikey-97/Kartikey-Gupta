@@ -217,7 +217,8 @@ body.theme-obsidian #sec-tools .rune-chip:hover, body.theme-obsidian #sec-tools 
 #sec-tools .archive-footer { display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   margin-top: 52px;
   padding-top: 18px;
   border-top: 1px solid var(--accent-faint);
@@ -259,12 +260,22 @@ body.theme-obsidian #sec-tools .rune-chip:hover, body.theme-obsidian #sec-tools 
 #sec-tools .page-shell { width: calc(100% - 24px); padding: 28px 0 58px; }
 #sec-tools .intro { display: block; }
 #sec-tools .lede { margin-top: 12px; }
-#sec-tools .stage-wrap { height: clamp(320px, 76vw, 480px); }
+#sec-tools .stage-wrap { height: clamp(360px, 84vw, 480px); }
 #sec-tools .proof-deck { height: auto;
     min-height: 138px;
     grid-template-columns: 1fr;
     gap: 8px;
     padding: 15px 16px; }
+#sec-tools .proof-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
+#sec-tools .proof-line {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+}
 #sec-tools .proof-badge { justify-self: start; }
 #sec-tools .proof-pillar { text-align: left; }
 }

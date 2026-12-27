@@ -139,8 +139,8 @@ export function mountStackEngine(sectionEl, callbacks = {}) {
     return;
   }
 
-  // Crisp Retina pixel ratio cap for razor-sharp carved typography
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // Crisp Retina pixel ratio cap (lighter on narrow phones to keep iOS Safari VRAM safe)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 780 ? 1.25 : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;

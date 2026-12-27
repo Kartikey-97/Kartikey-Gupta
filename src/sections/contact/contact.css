@@ -105,6 +105,21 @@ body.mirror-grabbing { cursor: grabbing !important;
   color: rgba(238, 234, 226, 0.56); }
 @media (max-width: 620px) {
   #sec-contact .field-record { grid-template-columns: 1fr; }
+  #sec-contact .c-left {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  #sec-contact .c-val {
+    white-space: normal;
+    word-break: break-word;
+    font-size: 14px;
+  }
+  #sec-contact .c-row {
+    gap: 10px;
+    padding: 12px 14px;
+  }
 }
 #sec-contact .mirror-reply.divining { color: rgba(226, 234, 246, 0.78);
   font-style: italic;
@@ -305,9 +320,18 @@ body.mirror-grabbing { cursor: grabbing !important;
   text-transform: uppercase;
   color: rgba(238, 234, 226, 0.38); }
 @media (max-width: 860px) {
+#sec-contact .footer-inner {
+  width: calc(100% - 28px);
+  padding: 36px 0 calc(28px + env(safe-area-inset-bottom, 0px));
+}
+#sec-contact .footer-heading {
+  font-size: clamp(38px, 10.5vw, 56px);
+}
 #sec-contact .footer-grid { grid-template-columns: 1fr; gap: 26px; }
 #sec-contact .mirror-stage { width: min(400px, 100%); height: 470px; }
-#sec-contact .mirror-reply { font-size: 14.5px; }
+#sec-contact .mirror-reply { font-size: 18.5px; }
+#sec-contact .mirror-reply.lore { font-size: 20px; }
+#sec-contact .mirror-input { font-size: 16px; }
 }
 /* Subtly warm candlelit footer blending directly into WorldBackdrop (zero hard black seam!) */
 #sec-contact .contact-footer {

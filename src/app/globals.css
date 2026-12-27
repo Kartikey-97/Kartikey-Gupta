@@ -732,6 +732,23 @@ body.dossier-open .chapter-spine {
   }
 }
 
+/* Tighten nav spacing slightly on ultra-narrow 320-380px Android viewports */
+@media (max-width: 390px) {
+  .portfolio-nav {
+    padding: 4px 5px;
+    gap: 0;
+  }
+  .portfolio-nav a,
+  .portfolio-nav-btn {
+    padding: 5px 5.5px;
+    font-size: 8.5px;
+    letter-spacing: 0.05em;
+  }
+  .portfolio-nav a.nav-resume {
+    padding: 4px 6px;
+  }
+}
+
 /* Hide custom lantern cursor only on touch / coarse-pointer devices — NOT on zoomed desktop viewports! */
 @media (hover: none), (pointer: coarse) {
   .global-lantern-cursor,

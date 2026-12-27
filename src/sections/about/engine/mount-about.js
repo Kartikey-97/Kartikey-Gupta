@@ -566,7 +566,11 @@ const progressFill = document.getElementById('progressFill');
 const progressPct = document.getElementById('progressPct');
 const penCanvas = document.getElementById('penCanvas');
 
-const desk3D = create3DDeskEngine(penCanvas);
+// On compact/mobile viewports (<=780px) the diary wraps vertically into an instant-readable letter;
+// skipping the giant #penCanvas WebGL engine (6 lights + PCFSoftShadowMap + MSAA) prevents iOS Safari OOM reloads
+// and avoids misaligned 3D desk props against wrapped single-column text.
+const isMobileDiary = window.innerWidth <= 780;
+const desk3D = isMobileDiary ? null : create3DDeskEngine(penCanvas);
 const glyphRecords = [];
 const bodyWordEls = [];
 
@@ -983,10 +987,10 @@ function measureAndCompileTimeline() {
 /* =========================================================================
    10. FRAME RENDERER
    ========================================================================= */
-let readAllMode = false;
+let readAllMode = isMobileDiary;
 let showLantern = true;
-let targetProgress = 0;
-let smoothProgress = 0;
+let targetProgress = isMobileDiary ? 1 : 0;
+let smoothProgress = isMobileDiary ? 1 : 0;
 let stagePanSmooth = 0;
 let lastDomU = -1;
 let lastSigFrac = -1;
@@ -1295,15 +1299,48 @@ cleanupFns.push(() => window.removeEventListener('scroll', readScroll));
 penCanvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 
 let resizeRaf = 0;
-const ro = new ResizeObserver(() => {
+let lastObservedW = 0;
+let lastObservedH = 0;
+const ro = new ResizeObserver((entries) => {
+  const cr = entries[0]?.contentRect;
+  const nw = cr ? Math.round(cr.width) : 0;
+  const nh = cr ? Math.round(cr.height) : 0;
+  // Ignore sub-pixel / iOS URL-bar height twitches so diary text never jumps or resets mid-scroll
+  if (lastObservedW > 0 && Math.abs(nw - lastObservedW) <= 2 && Math.abs(nh - lastObservedH) <= 8) {
+    return;
+  }
+  lastObservedW = nw;
+  lastObservedH = nh;
   cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => {
+    if (isMobileDiary) return;
     measureAndCompileTimeline();
     readScroll();
     applyWritingState(smoothProgress, 0.016, performance.now() * 0.001, true);
   });
 });
 ro.observe(diarySheet);
+
+// Apply instant readable layout immediately on mobile (zero flash/desync waiting for fonts!)
+if (isMobileDiary) {
+  diaryRunway.classList.add('mobile-instant', 'read-all-mode');
+  if (readAllBtn) readAllBtn.style.display = 'none';
+  if (readAllFab) readAllFab.style.display = 'none';
+  if (progressRail) progressRail.style.display = 'none';
+  sigPath.style.strokeDashoffset = '0';
+  glyphRecords.forEach((rec) => {
+    if (!rec.isSpace) {
+      rec.el.style.opacity = '1';
+      rec.el.style.clipPath = 'none';
+      rec.el.classList.remove('wet');
+    }
+  });
+  marginNotes.forEach((m) => {
+    m.el.classList.add('active');
+    if (m.path) m.path.style.strokeDashoffset = '0';
+  });
+  blackEmperorEgg.classList.add('revealed');
+}
 
 Promise.race([
   Promise.all([
@@ -1314,6 +1351,10 @@ Promise.race([
   new Promise((r) => setTimeout(r, 1400))
 ]).then(() => {
   if (disposed) return;
+  if (isMobileDiary) {
+    // Pure static DOM on mobile: zero rAF loop, zero WebGL memory, 100% synced & reload-free!
+    return;
+  }
   measureAndCompileTimeline();
   if (reduceMotion) {
     applyWritingState(1, 0.016, 0, true);
@@ -1322,21 +1363,6 @@ Promise.race([
   readScroll();
   smoothProgress = targetProgress;
   applyWritingState(smoothProgress, 0.016, performance.now() * 0.001, true);
-
-  // Mobile UX polish: default to instant-readable diary on small/touch viewports
-  if (window.innerWidth <= 780) {
-    readAllMode = true;
-    targetProgress = 1;
-    smoothProgress = 1;
-    diaryRunway.classList.add('mobile-instant', 'read-all-mode');
-    if (readAllBtn) {
-      readAllBtn.classList.add('active');
-      readAllBtn.textContent = 'Replay on Scroll';
-    }
-    if (progressRail) progressRail.style.display = 'none';
-    measureAndCompileTimeline();
-    applyWritingState(1, 0.016, performance.now() * 0.001, true);
-  }
 
   let prevNow = performance.now();
   let aboutRaf = 0;

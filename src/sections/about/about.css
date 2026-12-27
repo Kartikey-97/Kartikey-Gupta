@@ -493,4 +493,26 @@
     padding-top: 12px;
     padding-bottom: 12px;
   }
+  #sec-about #penCanvas,
+  #sec-about .read-all-fab,
+  #sec-about .about-inline-ctrls {
+    display: none !important;
+  }
+  #sec-about .diary-folio-bar {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  #sec-about .bleed-halo {
+    display: none !important;
+  }
+  #sec-about .glyph {
+    opacity: 1 !important;
+    clip-path: none !important;
+  }
+  #sec-about .margin-note {
+    opacity: 0.88 !important;
+  }
+  #sec-about .black-emperor-egg {
+    opacity: 0.62 !important;
+  }
 }

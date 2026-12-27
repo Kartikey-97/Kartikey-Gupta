@@ -140,7 +140,8 @@ body.folio-grabbing { cursor: grabbing !important;
 #sec-projects .archive-footer { display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   margin-top: 56px;
   padding-top: 20px;
   border-top: 1px solid var(--brass-faint);
@@ -344,49 +345,6 @@ body.folio-grabbing { cursor: grabbing !important;
 #sec-projects .exhibit-tab.active { background: #241B12;
   border-color: #241B12;
   color: #EDE2CC; }
-#sec-projects .url-bar { display: none;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid rgba(58, 42, 24, 0.42);
-  background: rgba(34, 24, 15, 0.08);
-  border-radius: 2px; }
-#sec-projects .url-bar.open { display: flex; flex-wrap: wrap; align-items: center; }
-#sec-projects .url-input { flex: 1;
-  min-width: 210px;
-  padding: 7px 10px;
-  border: 1px solid rgba(58, 42, 24, 0.45);
-  border-radius: 2px;
-  background: rgba(255, 250, 238, 0.72);
-  color: #1A130C;
-  font: 400 11px var(--font-jetbrains-mono), monospace;
-  outline: none; }
-#sec-projects .url-input:focus { border-color: #7B261E;
-  background: rgba(255, 252, 244, 0.92); }
-#sec-projects .url-submit { padding: 7px 13px;
-  border: 1px solid #241B12;
-  border-radius: 2px;
-  background: #241B12;
-  color: #F2E6CE;
-  font: 500 9.5px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  cursor: pointer; }
-#sec-projects .url-submit:hover { background: #3A2C1D; }
-#sec-projects .url-cancel { padding: 7px 10px;
-  border: 1px solid rgba(58, 42, 24, 0.4);
-  border-radius: 2px;
-  background: transparent;
-  color: #3D2E1D;
-  font: 500 9.5px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer; }
-#sec-projects .url-err { width: 100%;
-  font: 500 9.5px var(--font-jetbrains-mono), monospace;
-  color: var(--stamp-red);
-  display: none; }
-#sec-projects .url-err.show { display: block; }
 #sec-projects .exhibit-mount { position: relative;
   padding: 8px;
   background: rgba(34, 24, 15, 0.12);
@@ -464,7 +422,8 @@ body.folio-grabbing { cursor: grabbing !important;
 #sec-projects .exhibit-caption { display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin-top: 7px;
   font: italic 500 13.5px var(--font-cormorant-garamond), Georgia, serif;
   color: #4D3D2A;
@@ -564,9 +523,12 @@ body.folio-grabbing { cursor: grabbing !important;
 #sec-projects .dossier-grid { grid-template-columns: 1fr; gap: 18px; }
 #sec-projects .dossier-head-row { flex-direction: column; }
 #sec-projects .rubber-stamp { transform: rotate(-2deg); }
-#sec-projects .clip-back, #sec-projects .clip-front { left: 26px; }
-#sec-projects .clip-pinch { left: 28px; }
-#sec-projects .dossier-top { padding-left: 34px; }
+#sec-projects .clip-back, #sec-projects .clip-front { left: 20px; }
+#sec-projects .clip-pinch { left: 22px; }
+#sec-projects .dossier-top {
+  padding-left: 48px;
+  flex-wrap: wrap;
+}
 }
 @media (prefers-reduced-motion: reduce) {
 #sec-projects *, #sec-projects *::before, #sec-projects *::after { scroll-behavior: auto !important;
@@ -575,7 +537,6 @@ body.folio-grabbing { cursor: grabbing !important;
 #sec-projects .page-shell {
   position: relative;
   z-index: 2;
-  width: min(1240px, calc(100% - 40px));
   padding-top: 12px;
   padding-bottom: 28px;
 }

@@ -165,6 +165,15 @@ body.card-grabbing { cursor: grabbing !important;
   gap: 0.45rem; }
 #sec-hero .tuner-row button { flex: 1; }
 @media (max-width: 640px) {
+  #sec-hero .hero-copy {
+    padding: 1.6rem 1.15rem;
+  }
+  #sec-hero .sub {
+    white-space: nowrap;
+    font-size: clamp(0.58rem, 2.75vw, 0.78rem);
+    letter-spacing: 0.16em;
+    padding: 0.38rem 0.9rem;
+  }
   #sec-hero .enter-btn {
     bottom: calc(1.3rem + env(safe-area-inset-bottom, 0px));
   }

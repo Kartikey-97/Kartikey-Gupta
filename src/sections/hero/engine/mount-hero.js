@@ -76,7 +76,9 @@ export function mountHeroEngine({ isDev = false } = {}) {
     return;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  // Crisp Retina resolution on mobile phones (3x iPhones looked blurry at 1.25!) while capping large desktop monitors
+  const isCompactViewport = window.innerWidth <= 780;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompactViewport ? 2.0 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;

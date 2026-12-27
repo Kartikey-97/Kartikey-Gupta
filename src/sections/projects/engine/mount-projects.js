@@ -297,7 +297,7 @@ export function mountProjectsEngine(sectionEl) {
     return;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 780 ? 1.25 : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.10;
@@ -321,7 +321,8 @@ export function mountProjectsEngine(sectionEl) {
   const lampLight = new THREE.DirectionalLight(0xffe7c2, 1.82);
   lampLight.position.set(-2.9, 4.6, 6.2);
   lampLight.castShadow = true;
-  lampLight.shadow.mapSize.set(1024, 1024);
+  const shadowRes = window.innerWidth <= 780 ? 512 : 1024;
+  lampLight.shadow.mapSize.set(shadowRes, shadowRes);
   lampLight.shadow.radius = 5;
   lampLight.shadow.camera.near = 1;
   lampLight.shadow.camera.far = 16;
