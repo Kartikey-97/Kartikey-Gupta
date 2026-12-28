@@ -12,7 +12,7 @@ interface CurtainPuff {
   sp: HTMLCanvasElement;
   phase: number;
   driftSpd: number;
-  side: -1 | 1; // -1 sweeps upward, +1 sweeps downward for vertical parting
+  side: -1 | 1;
   horizPush: number;
   travel: number;
   bandDelay: number;
@@ -23,10 +23,9 @@ interface MobileFogCurtainProps {
 }
 
 /**
- * Vertical Billowing Gray Fog Opening for Mobile (zero WebGL, frame 0 synchronous):
- * - Holds drifting gray fog over the viewport for ~1.0s once mounted/ready
- * - Then parts VERTICALLY (upper cloud banks sweep up, lower banks sweep down)
- *   revealing the floating Tarot Card & living fog underneath, then unmounts cleanly.
+ * Fast 1-Second Vertical Gray Fog Opening for Mobile (zero WebGL, frame 0 synchronous):
+ * Holds drifting gray fog briefly (~280ms), then parts vertically (~720ms) into the open
+ * obsidian Hero and Seven Lights centerpiece, totaling ~1.0s before unmounting cleanly.
  */
 export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
   const [mounted, setMounted] = useState(true);
@@ -54,16 +53,16 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
       const sc = sp.getContext('2d');
       if (!sc) return sp;
       const lobes: [number, number, number, number][] = [
-        [112, 80, 74, 0.58],
-        [68 + (seed % 14), 72, 58, 0.42],
-        [156 - (seed % 12), 86, 60, 0.40],
-        [98, 56 + (seed % 10), 50, 0.34],
-        [128, 106 - (seed % 10), 52, 0.32],
+        [112, 80, 74, 0.56],
+        [68 + (seed % 14), 72, 58, 0.40],
+        [156 - (seed % 12), 86, 60, 0.38],
+        [98, 56 + (seed % 10), 50, 0.32],
+        [128, 106 - (seed % 10), 52, 0.30],
       ];
       for (const [lx, ly, lr, la] of lobes) {
         const gr = sc.createRadialGradient(lx, ly, 4, lx, ly, lr);
         gr.addColorStop(0.0, `rgba(${r},${g},${b},${la})`);
-        gr.addColorStop(0.48, `rgba(${r - 12},${g - 12},${b - 10},${(la * 0.46).toFixed(3)})`);
+        gr.addColorStop(0.48, `rgba(${r - 12},${g - 12},${b - 10},${(la * 0.45).toFixed(3)})`);
         gr.addColorStop(1.0, `rgba(${r - 22},${g - 22},${b - 18},0)`);
         sc.fillStyle = gr;
         sc.beginPath();
@@ -74,9 +73,9 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
     };
 
     const sprites = [
-      makeCloud(162, 166, 174, 3),
-      makeCloud(130, 134, 144, 11),
-      makeCloud(182, 176, 166, 19),
+      makeCloud(148, 152, 160, 3),
+      makeCloud(118, 122, 132, 11),
+      makeCloud(164, 158, 148, 19),
     ];
 
     const scale = 0.5;
@@ -86,10 +85,9 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
     canvas.height = ch;
 
     const puffs: CurtainPuff[] = [];
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 42; i++) {
       const side: -1 | 1 = i % 2 === 0 ? -1 : 1;
-      // Concentrate thickest banks near the horizontal seam (ch * 0.5) so opening feels theatrical
-      const distFromSeam = Math.pow(rng(), 1.35) * 0.62;
+      const distFromSeam = Math.pow(rng(), 1.35) * 0.60;
       const by = ch * (0.5 + side * distFromSeam);
       const bx = cw * (-0.12 + rng() * 1.24);
       const rx = (0.38 + rng() * 0.34) * cw;
@@ -99,18 +97,19 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
         by,
         rx,
         ry,
-        baseA: 0.46 + rng() * 0.32,
+        baseA: 0.42 + rng() * 0.30,
         sp: sprites[i % sprites.length],
         phase: rng() * Math.PI * 2,
-        driftSpd: 0.42 + rng() * 0.52,
+        driftSpd: 0.6 + rng() * 0.6,
         side,
-        horizPush: (rng() - 0.5) * cw * 0.24,
-        travel: ch * (0.62 + rng() * 0.38),
-        bandDelay: clamp(distFromSeam * 0.36, 0, 0.24),
+        horizPush: (rng() - 0.5) * cw * 0.22,
+        travel: ch * (0.66 + rng() * 0.36),
+        bandDelay: clamp(distFromSeam * 0.28, 0, 0.18),
       });
     }
 
-    const holdMs = reduce ? 120 : 1050;
+    // Total opening duration: ~280ms hold + ~720ms vertical part = ~1.0s
+    const holdMs = reduce ? 40 : 280;
     const partTimer = window.setTimeout(() => {
       if (disposed) return;
       isParting = true;
@@ -123,7 +122,7 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
       const t = now * 0.001;
       ctx.clearRect(0, 0, cw, ch);
 
-      const partDur = reduce ? 0.32 : 1.55;
+      const partDur = reduce ? 0.22 : 0.72;
       const p = isParting ? clamp((t - partStartSec) / partDur, 0, 1) : 0;
 
       if (isParting && p >= 1) {
@@ -133,36 +132,34 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
         return;
       }
 
-      // Opening horizontal band clears from the vertical center outward (top half up, bottom half down)
-      const bgAlpha = 1 - smoothstep(0.0, 0.42, p);
+      const bgAlpha = 1 - smoothstep(0.0, 0.45, p);
       if (bgAlpha > 0.006) {
-        const splitGap = smoothstep(0.0, 0.72, p) * ch * 0.56;
-        ctx.fillStyle = `rgba(9, 10, 13, ${bgAlpha.toFixed(3)})`;
+        const splitGap = smoothstep(0.0, 0.76, p) * ch * 0.58;
+        ctx.fillStyle = `rgba(10, 10, 12, ${bgAlpha.toFixed(3)})`;
         ctx.fillRect(0, 0, cw, Math.max(0, ch * 0.5 - splitGap));
         ctx.fillRect(0, Math.min(ch, ch * 0.5 + splitGap), cw, ch);
       }
 
       for (let i = 0; i < puffs.length; i++) {
         const pf = puffs[i];
-        const localP = isParting ? smoothstep(pf.bandDelay * 0.5, 0.76 + pf.bandDelay * 0.45, p) : 0;
+        const localP = isParting ? smoothstep(pf.bandDelay * 0.4, 0.78 + pf.bandDelay * 0.35, p) : 0;
         const alpha = pf.baseA * (1 - localP);
         if (alpha <= 0.005) continue;
 
-        const driftX = Math.cos(t * pf.driftSpd + pf.phase) * 18;
-        const driftY = Math.sin(t * pf.driftSpd * 0.7 + pf.phase) * 7;
+        const driftX = Math.cos(t * pf.driftSpd + pf.phase) * 14;
+        const driftY = Math.sin(t * pf.driftSpd * 0.7 + pf.phase) * 6;
         const eased = localP * localP;
         const cx = pf.bx + driftX + pf.horizPush * eased;
         const cy = pf.by + driftY + pf.side * pf.travel * eased;
-        const scaleR = 1 + localP * 0.28;
+        const scaleR = 1 + localP * 0.26;
 
-        ctx.globalAlpha = clamp(alpha, 0, 0.94);
+        ctx.globalAlpha = clamp(alpha, 0, 0.90);
         ctx.drawImage(pf.sp, cx - pf.rx * scaleR, cy - pf.ry * scaleR, pf.rx * 2 * scaleR, pf.ry * 2 * scaleR);
       }
       ctx.globalAlpha = 1;
       rafId = requestAnimationFrame(render);
     };
 
-    // Draw frame 0 synchronously for zero flash
     render(performance.now());
 
     return () => {
