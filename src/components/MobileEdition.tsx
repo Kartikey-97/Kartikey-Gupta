@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
+import { useModalFocus } from '@/components/useModalFocus';
 import { PROFILE } from '@/content/profile';
 import { buildLiveDiaryDate } from '@/content/diary';
 import { STACK_PILLARS } from '@/content/stack';
@@ -127,6 +128,12 @@ export function MobileEdition() {
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // The section nodes mount after the browser's initial fragment lookup.
+  useEffect(() => {
+    const destination = document.getElementById(location.hash.slice(1));
+    if (destination) destination.scrollIntoView({ behavior: 'instant' });
   }, []);
 
   // Drive crisp SVG halo rotation + inertia smoothly without React re-renders
@@ -341,12 +348,15 @@ export function MobileEdition() {
     setLenses((prev) => ({ ...prev, [id]: key }));
   };
 
+  const dialogRef = useModalFocus(mirrorOpen);
+
   const handleCopyEmail = async () => {
     soundscape.playBrassClick();
     try {
       await navigator.clipboard.writeText(PROFILE.email);
     } catch {
-      /* ignore */
+      window.prompt('Copy email address', PROFILE.email);
+      return;
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
@@ -420,6 +430,7 @@ export function MobileEdition() {
       <header className={`ed-topbar${scrolled ? ' is-scrolled' : ''}`}>
         <a
           href="#top"
+          tabIndex={chapterLabel ? 0 : -1}
           className={`ed-wayfinder${chapterLabel ? ' is-visible' : ''}`}
           aria-label={chapterLabel ? `${chapterLabel}, scroll to top` : 'Back to top'}
         >
@@ -452,13 +463,13 @@ export function MobileEdition() {
             rel="noopener noreferrer"
             className="ed-top-link ed-with-arrow"
           >
-            <span>CV</span>
+            <span>Resume</span>
             <EditorialArrow dir="ne" />
           </a>
         </nav>
       </header>
 
-      <main className="ed-main" id="top">
+      <main className="ed-main">
         {/* 1. HERO: The Sky */}
         <section className="ed-hero">
           <div
@@ -476,6 +487,12 @@ export function MobileEdition() {
                 strokeWidth="0.9"
                 vectorEffect="non-scaling-stroke"
               />
+              <g fill="none" stroke="var(--accent)" opacity=".68" strokeWidth=".8">
+                <rect x="99" y="88" width="42" height="64" rx="2" />
+                <rect x="102" y="91" width="36" height="58" rx="1" />
+                <circle cx="120" cy="120" r="12" />
+                <path d="M120 97 L123 117 L134 120 L123 123 L120 143 L117 123 L106 120 L117 117 Z" />
+              </g>
               <g ref={haloSpinGroupRef}>
                 <path
                   d="M 178.9 75.3 A 74 74 0 0 0 75.3 61.1"
@@ -563,10 +580,10 @@ export function MobileEdition() {
 
           <div className="ed-prose">
             <p>
-              Most of my recent work sits between Python/FastAPI services and ML pipelines: contactless vibration measurement from video (PhaseSight), clause-grounded standards search over tenders (ManakSetu), and a zero-trust service-mesh proxy (CyberMesh). When a system isn&apos;t confident, I&apos;d rather surface that than return a convincing guess.
+              I’m Kartikey, a Computer Science student at ABES Engineering College, graduating in 2028. At Technoledge India, I built a resume parser that uses page layout to keep multi-column documents in reading order.
             </p>
             <p>
-              Previously, I interned at Technoledge India working on Django and an NLP parser. Right now I&apos;m looking for Backend or AI Systems internships where I can build and ship production infrastructure.
+              I’m looking for a backend or AI systems internship where I can work on search, APIs, and the infrastructure behind them.
             </p>
           </div>
 
@@ -626,7 +643,7 @@ export function MobileEdition() {
                     </p>
                   </button>
 
-                  <div className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
+                  <div inert={!isOpen} className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
                     <div className="ed-drawer-inner">
                       <dl className="ed-spec-proofs">
                         {pillar.tools.map((t) => (
@@ -678,20 +695,21 @@ export function MobileEdition() {
                     <div className="ed-plate-title">
                       <h3>{item.title}</h3>
                       <p className="ed-plate-hook">{hook}</p>
+                      <span className="ed-highlight">{item.highlight}</span>
                     </div>
                     <span className={`ed-plus${isOpen ? ' is-open' : ''}`} aria-hidden="true">
                       +
                     </span>
                   </button>
 
-                  <div id={panelId} className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
+                  <div id={panelId} inert={!isOpen} className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
                     <div className="ed-drawer-inner">
                       <div className="ed-plate-body">
                         <p className="ed-work-thesis">&ldquo;{item.thesis}&rdquo;</p>
 
                         <div
                           className="ed-lens-row"
-                          role="tablist"
+                          role="group"
                           aria-label={`${item.title} notes`}
                         >
                           {(
@@ -704,8 +722,7 @@ export function MobileEdition() {
                             <button
                               key={k}
                               type="button"
-                              role="tab"
-                              aria-selected={lens === k}
+                              aria-pressed={lens === k}
                               className={`ed-lens-btn${lens === k ? ' active' : ''}`}
                               onClick={() => setLens(item.id, k)}
                             >
@@ -743,7 +760,7 @@ export function MobileEdition() {
                             ) : null}
                           </div>
                           <Link href={`/work/${item.id}`} className="ed-text-link is-accent ed-with-arrow">
-                            <span>Read monograph</span>
+                            <span>Read case study</span>
                             <EditorialArrow dir="right" />
                           </Link>
                         </div>
@@ -823,6 +840,7 @@ export function MobileEdition() {
       {mirrorOpen ? (
         <div
           className="ed-sheet-backdrop"
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="edMirrorTitle"

@@ -42,9 +42,8 @@ export function mountUnifiedWorld({
       alpha: false,
       powerPreference: 'high-performance',
     });
-  } catch (err) {
-    console.error('WebGL unavailable:', err);
-    return () => {};
+  } catch {
+    return null;
   }
 
   // Adaptive Safari-friendly pixel ratio cap (crisp text + huge fragment speedup on Retina!)
@@ -108,9 +107,30 @@ export function mountUnifiedWorld({
     );
   }
 
+  // Shader compilation doesn't upload textures. Spread the first uploads over
+  // earlier frames so looking down the shaft or opening the doors doesn't
+  // synchronously transfer a whole room of maps in one draw.
+  const pendingMaps = [];
+  function queueRoomMaps() {
+    const maps = new Set();
+    for (const group of [arch.root, quarrySt.root, archiveSt.root, parlorSt.root]) {
+      group.traverse(object => {
+        if (!object.material) return;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          for (const value of Object.values(material)) {
+            if (value?.isTexture && value.image && !value.isRenderTargetTexture) maps.add(value);
+          }
+        }
+      });
+    }
+    pendingMaps.push(...maps);
+  }
+
   // Fast Vercel First Paint: compile Hero Card FIRST so Act 0 unlocks in ~300ms,
   // then load remaining estate room plates in the background without blocking!
-  cardSt.loadArt().then(async () => {
+  cardSt.loadArt().then(() => {
+    if (disposed) return;
     try {
       camera.position.set(0, 38.02, 6.45);
       camera.lookAt(0, 38.0, 0);
@@ -124,6 +144,8 @@ export function mountUnifiedWorld({
       archiveSt.loadArt(),
       parlorSt.loadArt(),
     ]).then(async () => {
+      if (disposed) return;
+      queueRoomMaps();
       try {
         if (typeof renderer.compileAsync === 'function') {
           await renderer.compileAsync(scene, camera);
@@ -632,6 +654,13 @@ export function mountUnifiedWorld({
     const sample = sampleWorldAt(smoothU);
     activeStation = sample.activeStation;
 
+    // Text is painted into the scene. Keep it at display density while reading,
+    // with a pixel budget for large external displays. Travel uses the lighter buffer.
+    const reading = sample.isDwelling && activeStation !== 'card';
+    const density = Math.min(window.devicePixelRatio || 1, reading ? 2 : 1.25);
+    const ratio = Math.min(density, Math.max(1, Math.sqrt(5_500_000 / (innerWidth * innerHeight))));
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+
     const amp = reduceMotion ? 0 : sample.isDwelling ? 1 : 0.30;
     // ZERO wobble on the Study Desk so handwritten diary prose is 100% rock-steady while reading!
     const swayScale = activeStation === 'desk' ? 0.0 : activeStation === 'card' ? 0.10 : 0.70;
@@ -970,7 +999,7 @@ export function mountUnifiedWorld({
           mirrorOverlay.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%)`;
           if (mirrorForm) {
             mirrorForm.style.transform = isDesktopParlor
-              ? `translate3d(${mx.toFixed(1)}px, ${(my + 358).toFixed(1)}px, 0) translate(-50%, -100%)`
+              ? `translate3d(${mx.toFixed(1)}px, ${Math.min(my + 358, window.innerHeight - 16).toFixed(1)}px, 0) translate(-50%, -100%)`
               : '';
           }
         }
@@ -985,6 +1014,17 @@ export function mountUnifiedWorld({
     }
 
     renderer.render(scene, camera);
+    if (pendingMaps.length) {
+      // Uploads can be asynchronous. Bound the pixel count as well as CPU
+      // time so a fast driver can't enqueue dozens of large maps at once.
+      const start = performance.now();
+      let pixels = 0;
+      do {
+        const map = pendingMaps.shift();
+        renderer.initTexture(map);
+        pixels += map.image.width * map.image.height;
+      } while (pendingMaps.length && pixels < 1_000_000 && performance.now() - start < 2);
+    }
     screenBolt.render(t, dt);
     mirrorFx.render(t);
 
@@ -1001,11 +1041,12 @@ export function mountUnifiedWorld({
   rafId = requestAnimationFrame(animate);
 
   return {
-    jumpToStation(id) {
+    jumpToStation(id, instant = false) {
       const st = STATIONS.find((s) => s.id === id);
       if (!st) return;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: st.dwellCenter * maxScroll, behavior: 'smooth' });
+      window.scrollTo({ top: st.dwellCenter * maxScroll, behavior: instant || reduceMotion ? 'instant' : 'smooth' });
+      if (instant || reduceMotion) smoothU = targetU = st.dwellCenter;
     },
     setReadAllDiary(flag) { readAllDiary = flag; deskSt.forceRedraw(); },
     selectTool(id) { selectedToolId = selectedToolId === id ? null : id; hoveredToolId = null; hoveredTyrant = false; if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId, false); },

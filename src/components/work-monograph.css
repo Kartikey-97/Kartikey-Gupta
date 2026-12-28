@@ -45,7 +45,7 @@
 .mono-code {
   font: 400 11.5px var(--font-jetbrains-mono), monospace;
   font-variant-numeric: tabular-nums;
-  color: #706d67;
+  color: #aca69c;
 }
 
 .mono-header {
@@ -58,7 +58,7 @@
   align-items: center;
   gap: 4px 12px;
   font: 400 12.5px var(--font-dm-sans), sans-serif;
-  color: #706d67;
+  color: #aca69c;
   margin-bottom: 10px;
 }
 
@@ -164,7 +164,7 @@
 
 .mono-tags span {
   font: 400 12.5px var(--font-dm-sans), sans-serif;
-  color: #706d67;
+  color: #aca69c;
 }
 
 .mono-next {
@@ -186,6 +186,8 @@
 .mono-next-label {
   display: block;
   font: 400 12px var(--font-dm-sans), sans-serif;
-  color: #706d67;
+  color: #aca69c;
   margin-bottom: 6px;
 }
+
+.mono-back { min-height: 44px; }

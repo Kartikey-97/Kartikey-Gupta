@@ -92,7 +92,7 @@ export const CONTACT_LINKS: ContactLink[] = [
   {
     id: 'resume',
     label: 'Resume',
-    value: 'Curriculum Vitae (PDF)',
+    value: 'Resume (PDF)',
     href: PROFILE.resumeUrl,
     actionLabel: 'View ↗',
   },

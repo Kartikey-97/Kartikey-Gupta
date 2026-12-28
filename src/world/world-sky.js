@@ -218,7 +218,9 @@ export function buildWorldSky(disposables) {
     fog: false,
   });
   const domeMesh = new THREE.Mesh(domeGeo, domeMat);
-  domeMesh.renderOrder = -10;
+  // Draw behind opaque surfaces using their depth, before transparent effects.
+  // This avoids shading a full sky behind the stone shaft and the bookcases.
+  domeMesh.renderOrder = 100;
   root.add(domeMesh);
 
   disposables.push(domeGeo, domeMat);

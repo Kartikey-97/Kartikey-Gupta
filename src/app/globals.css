@@ -772,3 +772,43 @@ body.dossier-open .chapter-spine {
     animation: none !important;
   }
 }
+
+.folio-lite {
+  max-width: 720px;
+  margin: auto;
+  padding: 6vh 6vw;
+  line-height: 1.55;
+}
+.folio-lite :is(h1,h2,h3) {
+  font: 400 2rem/1.1 var(--font-instrument-serif), serif;
+  margin: 0.6em 0;
+}
+.folio-lite h1 { font-size: clamp(3rem, 8vw, 5rem); }
+.folio-lite :is(a,small) { color: var(--brass-bright); text-underline-offset: 4px; }
+.folio-lite :is(nav,footer) { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.folio-lite :is(article,footer) { border-top: 1px solid var(--brass-dim); padding: 12px 0 24px; }
+.folio-lite a { display: inline-flex; align-items: center; min-height: 44px; }
+.folio-lite article p { margin: 0 0 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .ed-app *, .world-app * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* The server paints the same sigil and mist before the canvas takes over. */
+.world-intro { display: none; }
+@media (scripting: enabled) and (min-width: 781px) and (min-height: 541px) {
+  .world-intro { display: flex; }
+  .world-intro:not(.parting) {
+    background: #8e9095 url('/assets/entry-mist.svg') center / cover;
+  }
+  /* A blocked script must never leave the HTML edition behind the curtain. */
+  .world-intro:not(.parting) { animation: release-folio 0s 8s forwards; }
+}
+@media (scripting: enabled) and (max-width: 780px), (scripting: enabled) and (max-height: 540px) {
+  .folio-loading .folio-lite { animation: release-folio 0s 2s reverse backwards; }
+}
+@keyframes release-folio {
+  from { visibility: visible; }
+  to { visibility: hidden; }
+}

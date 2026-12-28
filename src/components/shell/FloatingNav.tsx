@@ -68,7 +68,7 @@ export function FloatingNav() {
         onClick={() => soundscape.playBrassClick()}
         title="Open Resume (PDF)"
       >
-        CV ↗
+        Resume ↗
       </a>
 
       <button

@@ -164,8 +164,11 @@ export function buildDeskStation(renderer, disposables) {
   const bctx = baseCv.getContext('2d');
   const inkCv = makeCanvas(PW, PH);
   const ictx = inkCv.getContext('2d');
-  const paperCv = makeCanvas(PW, PH);
+  // Supersample the ink without moving the pen or changing the line breaks.
+  const inkScale = window.devicePixelRatio > 1 && renderer.capabilities.maxTextureSize >= 2304 ? 1.5 : 1;
+  const paperCv = makeCanvas(PW * inkScale, PH * inkScale);
   const pctx = paperCv.getContext('2d');
+  pctx.scale(inkScale, inkScale);
 
   const paperTex = new THREE.CanvasTexture(paperCv);
   paperTex.colorSpace = THREE.SRGBColorSpace;
@@ -1061,8 +1064,8 @@ export function buildDeskStation(renderer, disposables) {
       pctx.save();
       pctx.translate(1124, 206 + idx * 188);
       pctx.rotate(note.alt ? 0.022 : -0.024);
-      pctx.globalAlpha = 0.88 * alpha;
-      pctx.font = `italic 500 31px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
+      pctx.globalAlpha = 0.96 * alpha;
+      pctx.font = `italic 600 31px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
       pctx.fillStyle = '#3b2919';
       const noteLines = wrapText(pctx, note.text, 344);
       noteLines.forEach((ml, i) => pctx.fillText(ml, 0, i * 38));

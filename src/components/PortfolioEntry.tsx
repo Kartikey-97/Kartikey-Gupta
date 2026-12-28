@@ -1,43 +1,49 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 
-const WorldExperience = dynamic(
-  () => import('@/world/WorldExperience').then((m) => m.WorldExperience),
-  { ssr: false }
-);
+import { FogCurtain } from './shell/FogCurtain';
 
-const MobileEdition = dynamic(
-  () => import('@/components/MobileEdition').then((m) => m.MobileEdition),
-  { ssr: false }
-);
+const WorldExperience = lazy(async () => ({
+  default: (await import('@/world/WorldExperience')).WorldExperience,
+}));
+const MobileEdition = lazy(async () => ({
+  default: (await import('@/components/MobileEdition')).MobileEdition,
+}));
 
-/**
- * Serves the full 5-room 3D World on desktop (> 780px) and the tailored single-WebGL
- * Mobile Edition on phones/narrow tablets (<= 780px) — zero double WebGL boot!
- */
-export function PortfolioEntry() {
+// Keep the server-rendered edition available even if a scene or chunk fails.
+class EditionBoundary extends Component<{ children: ReactNode; fallback: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+export function PortfolioEntry({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'pending' | 'desktop' | 'mobile'>('pending');
-
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const onUnavailable = useCallback(() => setWebglFailed(true), []);
   useEffect(() => {
-    const isMobile = window.matchMedia('(max-width: 780px)').matches;
-    setMode(isMobile ? 'mobile' : 'desktop');
+    const narrow = matchMedia('(max-width: 780px), (max-height: 540px)');
+    const select = () => setMode(narrow.matches ? 'mobile' : 'desktop');
+    select();
+    narrow.addEventListener('change', select);
+    return () => narrow.removeEventListener('change', select);
   }, []);
 
-  if (mode === 'mobile') return <MobileEdition />;
-  if (mode === 'desktop') return <WorldExperience />;
-
-  // Misty neutral pre-hydration frame matching FogCurtain (zero black flash!)
+  const loading = <div className="folio-loading">{children}</div>;
+  const mobile = mode === 'mobile' || webglFailed;
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background:
-          'radial-gradient(ellipse 92% 86% at 50% 48%, #7e838c 0%, #585d66 44%, #31353e 78%, #1c1f26 100%)',
-      }}
-      aria-busy="true"
-    />
+    <EditionBoundary fallback={children}>
+      {!mobile && <FogCurtain label="Entering the World" ready={ready} />}
+      <Suspense fallback={loading}>
+        {mode === 'pending' ? loading : mobile ? (
+          <MobileEdition />
+        ) : (
+          <WorldExperience onReady={onReady} onUnavailable={onUnavailable} />
+        )}
+      </Suspense>
+    </EditionBoundary>
   );
 }

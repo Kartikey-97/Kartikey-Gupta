@@ -39,8 +39,9 @@ export function FogCurtain({ label = 'Above the Gray Fog', ready }: FogCurtainPr
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) { setMounted(false); return; }
 
+    if (ready !== undefined && matchMedia('(max-width: 780px), (max-height: 540px)').matches) return;
     const reduceMotion = prefersReducedMotion();
     const bootStartedAt = performance.now();
     let curtainParting = false;
@@ -132,7 +133,7 @@ export function FogCurtain({ label = 'Above the Gray Fog', ready }: FogCurtainPr
     triggerRef.current = triggerPart;
     const unsubHero = ready === undefined ? onHeroReady((immediate) => triggerPart(immediate)) : () => {};
     if (ready) triggerPart(false);
-    const fallbackTimer = window.setTimeout(() => triggerPart(true), 2400);
+    const fallbackTimer = window.setTimeout(() => triggerPart(true), ready === undefined ? 2400 : 6000);
 
     const render = (now: number) => {
       if (disposed) return;
@@ -197,7 +198,7 @@ export function FogCurtain({ label = 'Above the Gray Fog', ready }: FogCurtainPr
   if (!mounted) return null;
 
   return (
-    <div className={`fog-curtain${parting ? ' parting' : ''}`} aria-hidden="true">
+    <div className={`fog-curtain${ready !== undefined ? ' world-intro' : ''}${parting ? ' parting' : ''}`} aria-hidden="true">
       <canvas ref={canvasRef} className="fog-curtain-canvas" />
       <div className="fog-curtain-sigil">
         <span className="fog-curtain-dot" />

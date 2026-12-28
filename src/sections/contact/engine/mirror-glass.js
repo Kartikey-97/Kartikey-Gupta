@@ -24,7 +24,6 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
   let tctx = null;
   let textTex = null;
   let lastTextSig = '';
-  let fontsReadyDirty = false;
   if (drawTextInGlass) {
     const tScale = 1.5; // 1080x1575 retina serif typography with 16x anisotropy
     textCv = makeCanvas(Math.round(W * tScale), Math.round(H * tScale));
@@ -37,7 +36,12 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     textTex.magFilter = THREE.LinearFilter;
     textTex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
     if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => { fontsReadyDirty = true; });
+      // Bake the greeting before the doors open. Redraw once if a fallback
+      // font was used, without changing the cache key again on the next tick.
+      document.fonts.ready.then(() => {
+        lastTextSig = '';
+        drawGlassReplyText(0);
+      });
     }
   }
 
@@ -341,10 +345,9 @@ function createLiveMirrorGlassCanvas(renderer, reduceMotion, options = {}) {
     const alpha = nauseaHide * diviningHide * eraseDim;
 
     const text = (state.replyText || '').trim();
-    const sig = `${text}|${state.replyTone}|${Math.round(state.replyShiftLerp * 60)}|${Math.round(alpha * 50)}|${fontsReadyDirty ? 'f' : ''}`;
+    const sig = `${text}|${state.replyTone}|${Math.round(state.replyShiftLerp * 60)}|${Math.round(alpha * 50)}`;
     if (sig === lastTextSig) return;
     lastTextSig = sig;
-    fontsReadyDirty = false;
 
     tctx.clearRect(0, 0, W, H);
     if (!text || alpha <= 0.01) {

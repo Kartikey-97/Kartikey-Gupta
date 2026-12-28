@@ -8,9 +8,9 @@ export interface MarginNote {
 }
 
 export const DIARY_PARAGRAPHS: string[] = [
-  'I have learned to distrust black boxes. Whether it is a neural network, a database transaction, or an inference server under load, the real truth always hides beneath the abstraction — where memory budgets tighten and tail latency begins to speak.',
-  'Most days I build at the quiet intersection of backend architecture and AI systems: engineering contactless optical diagnostics, grounded RAG platforms, and zero-trust proxies until only clean, predictable mechanics remain.',
-  'Still early on this path, still taking notes in the margins — treating every broken benchmark and late-night refactor as one more entry toward software that endures.',
+  'I’m Kartikey, a Computer Science student at ABES Engineering College. I graduate in 2028 and build backend and AI systems.',
+  'At Technoledge India, I built a resume parser that uses page layout to read multi-column documents in the right order.',
+  'I like figuring out why software fails quietly, from a missed search result to a slow request. I’m looking for a backend or AI systems internship.',
 ];
 
 export const DIARY_MARGIN_NOTES: MarginNote[] = [

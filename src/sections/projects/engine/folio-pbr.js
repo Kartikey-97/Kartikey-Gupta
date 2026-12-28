@@ -533,7 +533,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.strokeRect(46, 46, W - 92, H - 92);
 
   // Header metadata: FILE NO. + crisp crimson GRADE stamp
-  ac.font = `600 25px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
+  ac.font = `600 29px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = '#3B2B18';
   ac.textAlign = 'left';
   ac.textBaseline = 'middle';
@@ -545,7 +545,7 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.strokeStyle = 'rgba(134, 32, 24, 0.88)';
   ac.lineWidth = 3.0;
   ac.strokeRect(-76, -21, 152, 42);
-  ac.font = `700 21px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
+  ac.font = `700 25px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   ac.fillStyle = 'rgba(134, 32, 24, 0.92)';
   ac.textAlign = 'center';
   ac.fillText(artifact.gradeShort, 0, 1);
@@ -562,8 +562,8 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
   ac.textBaseline = 'middle';
   ac.fillText(artifact.title, W / 2, 198, W - 118);
 
-  ac.font = `600 23px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
-  ac.fillStyle = '#47331E';
+  ac.font = `600 28px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
+  ac.fillStyle = '#26190E';
   drawTrackedText(ac, artifact.subtitle, W / 2, 260, 4.2);
 
   // Prominent 16:9 Patent Engraving Plate directly in the upper visible half above the leather pocket
@@ -729,7 +729,7 @@ function compileTabTexture(paperSource, tabText, renderer, flipForBack = false) 
   c.strokeStyle = 'rgba(58, 42, 24, 0.58)';
   c.lineWidth = 5;
   c.strokeRect(4, 4, W - 8, H);
-  c.font = `500 31px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
+  c.font = `600 37px ${getResolvedFont('--font-jetbrains-mono', '"JetBrains Mono", monospace')}`;
   c.fillStyle = '#3B2C1B';
   drawTrackedText(c, tabText, W / 2, H * 0.54, 5);
   c.restore();

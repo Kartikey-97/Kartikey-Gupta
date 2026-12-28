@@ -58,6 +58,7 @@ const fontClasses = [
 ].join(' ');
 
 export const metadata: Metadata = {
+  alternates: { canonical: '/' },
   metadataBase: new URL('https://kartikey-gupta.vercel.app'),
   title: 'Kartikey Gupta | Backend & AI Systems',
   description:
@@ -93,7 +94,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={fontClasses}>
       <head>
-        <link rel="preload" as="image" href="/assets/fool-back.webp" type="image/webp" />
+        <link rel="preload" as="image" media="(min-width: 781px) and (min-height: 541px)" href="/assets/fool-back.webp" type="image/webp" />
       </head>
       <body id="top">{children}</body>
     </html>

@@ -30,6 +30,7 @@ export interface ProjectArtifact {
   /** Honest limitation: what still needs work before stronger claims. */
   unfinished: string;
   cardSummary: string;
+  highlight: string;
   impactMetric: string;
   glyphType: 'diamond' | 'triad' | 'star';
   media: ArtifactMedia;
@@ -60,6 +61,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
       'Next up is broader independent hardware validation, especially for out-of-plane motion and uncertainty calibration. The pipeline is getting good at flagging untrusted takes, and I want tighter uncertainty bounds before making wider metrology claims.',
     cardSummary:
       'Contactless vibration diagnostics built to reject camera drift, parallax, and bad anchors before trusting a single peak.',
+    highlight: '168 FPS at 1080p on CPU',
     impactMetric:
       '168 FPS @ 1080p (8 sensors, CPU) · 0.001 px synthetic RMSE · 0.9865 to 0.9948 MAC vs. PCB accels',
     glyphType: 'star',
@@ -100,6 +102,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
       'I want a much larger labeled eval set built from real tender requirements and matching standards, especially around superseded standards, QCO applicability, and requirements that look semantically close but carry different compliance rules.',
     cardSummary:
       'Splits tenders into individual requirements and grounds every BIS standard recommendation in clause-level evidence and deterministic ranking.',
+    highlight: '1,017 indexed BIS standards',
     impactMetric:
       '4.1s live tender audit · 1,017 BIS standards · Automated gap, QCO & clause provenance',
     glyphType: 'diamond',
@@ -140,6 +143,7 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
       'Next step is much harsher stress-testing of the learning-to-enforcement handoff: poisoned traffic patterns, replay bursts, clock skew, and concurrent revocation under heavy load before making stronger production-readiness claims.',
     cardSummary:
       'FastAPI zero-trust proxy keeping identity, DPoP proof-of-possession, replay checks, learned policies, and revocation directly in the request path.',
+    highlight: '+3.68 ms P99 proxy overhead',
     impactMetric:
       '+3.68 ms P99 proxy overhead · Blocks replay, forged tokens, SQLi, recon & lateral movement',
     glyphType: 'triad',

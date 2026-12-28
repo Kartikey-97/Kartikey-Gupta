@@ -16,10 +16,15 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: WorkPageProps): Promise<Metadata> {
   const { slug } = await params;
   const project = PROJECT_ARTIFACTS.find((p) => p.id === slug);
-  if (!project) return { title: 'Monograph Not Found' };
+  if (!project) return { title: 'Case study unavailable' };
+  const title = `${project.title} | ${project.subtitle} | Kartikey Gupta`;
+  const description = project.cardSummary;
+  const url = `/work/${project.id}`;
+  const images = [{ url: `/share/${project.id}`, width: 1200, height: 630, alt: `${project.title} · ${project.highlight}` }];
   return {
-    title: `${project.title} | Field Monograph | Kartikey Gupta`,
-    description: project.thesis,
+    title, description, alternates: { canonical: url },
+    openGraph: { title, description, url, images, type: 'article', siteName: 'Kartikey Gupta' },
+    twitter: { card: 'summary_large_image', title, description, images },
   };
 }
 
@@ -110,7 +115,7 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
 
         <footer className="mono-next">
           <div>
-            <span className="mono-next-label">Next Monograph</span>
+            <span className="mono-next-label">Next case study</span>
             <Link href={`/work/${nextProject.id}`} className="mono-next-link mono-with-arrow">
               <span>{nextProject.title}</span>
               <EditorialArrow dir="right" />

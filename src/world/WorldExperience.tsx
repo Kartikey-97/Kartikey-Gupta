@@ -2,19 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useModalFocus } from '@/components/useModalFocus';
+import { DIARY_PARAGRAPHS } from '@/content/diary';
 import { CONTACT_LINKS, PROFILE, RECORD_ITEMS } from '@/content/profile';
 import { QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { STACK_PILLARS } from '@/content/stack';
 import { soundscape } from '@/engine/shared/soundscape';
 import { LanternCursor } from '@/components/shell/LanternCursor';
-import { FogCurtain } from '@/components/shell/FogCurtain';
 import { STATIONS, type StationId } from './world-spline';
 import { mountUnifiedWorld } from './mount-world';
 import './world.css';
 
 interface WorldController {
-  jumpToStation: (id: StationId) => void;
+  jumpToStation: (id: StationId, instant?: boolean) => void;
   setReadAllDiary: (flag: boolean) => void;
   selectTool: (id: string) => void;
   hoverProject: (idx: number) => void;
@@ -30,7 +31,7 @@ interface ExhibitRuntime {
   embedActive: boolean;
 }
 
-export function WorldExperience() {
+export function WorldExperience({ onReady, onUnavailable }: { onReady: () => void; onUnavailable: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogRef = useRef<HTMLCanvasElement | null>(null);
   const boltRef = useRef<HTMLCanvasElement | null>(null);
@@ -42,7 +43,6 @@ export function WorldExperience() {
   const mirrorSubmitRef = useRef<HTMLButtonElement | null>(null);
   const ctrlRef = useRef<WorldController | null>(null);
 
-  const [ready, setReady] = useState(false);
   const [activeStation, setActiveStation] = useState<StationId>('card');
   const [weights, setWeights] = useState<Record<StationId, number>>({
     card: 1,
@@ -119,7 +119,7 @@ export function WorldExperience() {
       mirrorInput: mirrorInputRef.current,
       mirrorSubmit: mirrorSubmitRef.current,
       callbacks: {
-        onReady: () => setReady(true),
+        onReady,
         onState: (s: {
           activeStation: StationId;
           weights: Record<StationId, number>;
@@ -185,18 +185,35 @@ export function WorldExperience() {
           }
         },
       },
-    }) as WorldController;
+    }) as WorldController | null;
+    if (!ctrl) {
+      onUnavailable();
+      return;
+    }
     ctrlRef.current = ctrl;
+    const canvas = canvasRef.current;
+    const destinations: Record<string, StationId> = {
+      '#work': 'archive', '#contact': 'parlor', '#about': 'desk', '#stack': 'quarry', '#top': 'card',
+    };
+    const followHash = () => {
+      const id = destinations[location.hash];
+      if (id) ctrl.jumpToStation(id, true);
+    };
+    followHash();
+    window.addEventListener('hashchange', followHash);
+    canvas.addEventListener('webglcontextlost', onUnavailable);
     return () => {
       hijackTimersRef.current.forEach((id) => {
         window.clearTimeout(id);
         window.clearInterval(id);
       });
       hijackTimersRef.current = [];
+      window.removeEventListener('hashchange', followHash);
+      canvas.removeEventListener('webglcontextlost', onUnavailable);
       ctrl.dispose();
       ctrlRef.current = null;
     };
-  }, []);
+  }, [onReady, onUnavailable]);
 
   useEffect(() => {
     ctrlRef.current?.setActiveProject(modalIdx);
@@ -261,12 +278,15 @@ export function WorldExperience() {
     setExhibits((prev) => prev.map((ex, i) => (i === modalIdx ? { ...ex, ...patch } : ex)));
   };
 
+  const dialogRef = useModalFocus(modalIdx >= 0);
+
   const handleCopyEmail = async () => {
     soundscape.playBrassClick();
     try {
       await navigator.clipboard.writeText(PROFILE.email);
     } catch {
-      /* ignore */
+      window.prompt('Copy email address', PROFILE.email);
+      return;
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
@@ -289,9 +309,6 @@ export function WorldExperience() {
       <canvas ref={fogRef} className="world-fog-canvas" aria-hidden="true" />
       <canvas ref={boltRef} className="world-bolt-canvas" aria-hidden="true" />
 
-      {/* Volumetric billowing Gray Fog preloader that parts cleanly outward once Act 0 is ready */}
-      <FogCurtain label="Entering the World" ready={ready} />
-
       {/* Mobile-only graceful guidance banner (hidden on desktop >= 769px via CSS) */}
       {!mobileBannerDismissed ? (
         <div className="world-mobile-banner" role="region" aria-label="Mobile experience notice">
@@ -312,7 +329,7 @@ export function WorldExperience() {
         </div>
       ) : null}
 
-      {/* Persistent Top Navigation — always visible from second 0 so recruiters can jump straight to Projects or CV */}
+      {/* Persistent Top Navigation — always visible from second 0 so recruiters can jump straight to Projects or Resume */}
       <nav className="portfolio-nav world-nav visible" aria-label="3D World navigation">
         {STATIONS.map((st) => (
           <button
@@ -333,7 +350,7 @@ export function WorldExperience() {
           onClick={() => soundscape.playBrassClick()}
           title="Open Resume (PDF)"
         >
-          CV ↗
+          Resume ↗
         </a>
         <button
           type="button"
@@ -411,6 +428,10 @@ export function WorldExperience() {
         style={{ opacity: snapOpacity(weights.desk), visibility: weights.desk <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.desk < 0.1}
       >
+        <div className="world-mirror-sr-only">
+          <h2>About</h2>
+          {DIARY_PARAGRAPHS.map(text => <p key={text}>{text}</p>)}
+        </div>
         <div className="hud-desk-header">
           <div>
             <div className="hud-kicker">Chapter I · The Study</div>
@@ -675,6 +696,7 @@ export function WorldExperience() {
       {activeProject ? (
         <div
           className="world-dossier-backdrop open"
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="worldDossierTitle"
