@@ -436,7 +436,7 @@ html[data-dawn-anim="dusk"]::view-transition-new(vt-ripples) {
 /* ---- 1. Hero: The Sky ---- */
 .ed-hero {
   position: relative;
-  min-height: 84svh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -452,8 +452,8 @@ html[data-dawn-anim="dusk"]::view-transition-new(vt-ripples) {
 .ed-halo-layer {
   position: fixed;
   left: 50%;
-  top: 25svh;
-  width: min(80vw, 32svh);
+  top: 30.5svh;
+  width: min(80vw, 39svh);
   transform: translate(-50%, -43%);
   pointer-events: none;
   z-index: 1;
@@ -480,7 +480,7 @@ html[data-dawn-anim="dusk"]::view-transition-new(vt-ripples) {
   position: relative;
   z-index: 2;
   flex: 1;
-  min-height: 35svh;
+  min-height: 36svh;
   touch-action: pan-y;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -1084,8 +1084,6 @@ html[data-dawn-anim="dusk"]::view-transition-new(vt-ripples) {
   align-items: center;
   min-height: 44px;
 }
-.ed-hero-links { gap: 4px 18px; margin-top: 18px; }
-.ed-hero-eyebrow { color: var(--accent); }
 @media (max-width: 360px) {
   .ed-main { padding-inline: 18px; }
   .ed-topbar { padding-inline: 14px; }

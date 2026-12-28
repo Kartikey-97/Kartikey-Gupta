@@ -314,7 +314,7 @@ export function MobileAtmosphere({
 
       if (lights.length === 0) {
         const cx = cw * 0.5;
-        const cy = ch * 0.25;
+        const cy = ch * 0.305;
         lights = SEVEN_LIGHTS.map((lt, idx) => {
           const isFirst = idx === 0;
           return {
@@ -444,7 +444,7 @@ export function MobileAtmosphere({
       if (wasTransitioning && !vtRunning && !reduce) {
         // Gentle settling ripple right as live water resumes after the wave clears
         const col = isLight ? [196, 146, 52] : [232, 198, 124];
-        spawnRipple(cw * 0.5, ch * 0.25, 16, Math.min(cw, ch) * 0.48, col[0], col[1], col[2], true);
+        spawnRipple(cw * 0.5, ch * 0.305, 16, Math.min(cw, ch) * 0.48, col[0], col[1], col[2], true);
       }
       wasTransitioning = vtRunning;
 
@@ -458,7 +458,7 @@ export function MobileAtmosphere({
       }
 
       const cx = cw * 0.5;
-      const cy = isContact ? ch * 0.62 : ch * 0.25;
+      const cy = isContact ? ch * 0.62 : ch * 0.305;
       const haloR = Math.min(cw * 0.34, ch * 0.165);
 
       const hCtrl = haloControlRef?.current;

@@ -487,12 +487,6 @@ export function MobileEdition() {
                 strokeWidth="0.9"
                 vectorEffect="non-scaling-stroke"
               />
-              <g fill="none" stroke="var(--accent)" opacity=".68" strokeWidth=".8">
-                <rect x="99" y="88" width="42" height="64" rx="2" />
-                <rect x="102" y="91" width="36" height="58" rx="1" />
-                <circle cx="120" cy="120" r="12" />
-                <path d="M120 97 L123 117 L134 120 L123 123 L120 143 L117 123 L106 120 L117 117 Z" />
-              </g>
               <g ref={haloSpinGroupRef}>
                 <path
                   d="M 178.9 75.3 A 74 74 0 0 0 75.3 61.1"
