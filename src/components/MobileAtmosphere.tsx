@@ -251,8 +251,8 @@ export function MobileAtmosphere({
         makeCloudSprite(520 + idx * 67, lt.r, lt.g, lt.b, 144, 2.12),
       ] as [HTMLCanvasElement, HTMLCanvasElement],
       light: [
-        makeCloudSprite(210 + idx * 41, lt.lr, lt.lg, lt.lb, 144, 1.95),
-        makeCloudSprite(520 + idx * 67, lt.lr, lt.lg, lt.lb, 144, 2.08),
+        makeCloudSprite(210 + idx * 41, lt.lr, lt.lg, lt.lb, 144, 2.25),
+        makeCloudSprite(520 + idx * 67, lt.lr, lt.lg, lt.lb, 144, 2.65),
       ] as [HTMLCanvasElement, HTMLCanvasElement],
     }));
 
@@ -621,7 +621,7 @@ export function MobileAtmosphere({
 
       const bgGlow = ctx.createRadialGradient(cx, cy, haloR * 0.10, cx, cy, Math.max(cw, ch) * 0.85);
       if (isLight) {
-        bgGlow.addColorStop(0, `rgba(248, 214, 140, ${(0.40 * heroPresence + (isContact ? 0.24 : 0.08) + pulseBoost * 0.16).toFixed(3)})`);
+        bgGlow.addColorStop(0, `rgba(248, 214, 140, ${(0.22 * heroPresence + (isContact ? 0.24 : 0.08) + pulseBoost * 0.16).toFixed(3)})`);
         bgGlow.addColorStop(0.45, `rgba(242, 224, 190, ${(0.18 * heroPresence).toFixed(3)})`);
         bgGlow.addColorStop(1, 'rgba(245, 240, 230, 0)');
       } else if (activeChapter === 'stack') {
@@ -706,7 +706,7 @@ export function MobileAtmosphere({
       // Same intricate swirling FBM wisp clouds in BOTH Dark (`screen`) and Light (`source-over`)!
       ctx.save();
       ctx.globalCompositeOperation = isLight ? 'source-over' : 'screen';
-      const cloudBoost = isLight ? 0.58 : 1.0;
+      const cloudBoost = isLight ? 0.96 : 1.0;
 
       for (let i = 0; i < activeList.length; i++) {
         const w = activeList[i];
@@ -735,15 +735,19 @@ export function MobileAtmosphere({
         ctx.save();
         ctx.translate(w.x, w.y);
         ctx.rotate(w.rotA);
-        ctx.globalAlpha = clamp((isLight ? 0.44 : 0.56) * baseA, 0, isLight ? 0.48 : 0.62);
+        ctx.globalAlpha = clamp((isLight ? 0.64 : 0.56) * baseA, 0, isLight ? 0.68 : 0.62);
         ctx.drawImage(spr[0], -rMain, -rMain, rMain * 2, rMain * 2);
         ctx.restore();
 
         ctx.save();
         ctx.translate(w.x, w.y);
         ctx.rotate(w.rotB);
-        ctx.globalAlpha = clamp((isLight ? 0.28 : 0.36) * baseA, 0, isLight ? 0.32 : 0.42);
+        ctx.globalAlpha = clamp((isLight ? 0.52 : 0.36) * baseA, 0, isLight ? 0.58 : 0.42);
         ctx.drawImage(spr[1], -rInner, -rInner, rInner * 2, rInner * 2);
+        if (isLight) {
+          // A narrow vein of pigment keeps the moving core distinct on ivory.
+          ctx.drawImage(spr[0], -rInner * 0.65, -rInner * 0.22, rInner * 1.3, rInner * 0.44);
+        }
         ctx.restore();
       }
 

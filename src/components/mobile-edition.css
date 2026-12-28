@@ -1090,6 +1090,9 @@ html[data-dawn-anim="dusk"]::view-transition-new(vt-ripples) {
   .ed-hero-links { column-gap: 12px; }
   .ed-hero-links .ed-text-link { font-size: 13px; }
 }
+@media (max-height: 635px) {
+  .ed-halo-layer { width: min(80vw, 31svh); top: 29svh; }
+}
 @media (max-height: 480px) {
   .ed-halo-layer, .ed-hero-sky { display: none; }
 }

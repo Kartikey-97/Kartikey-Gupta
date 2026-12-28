@@ -487,7 +487,38 @@ export function MobileEdition() {
                 strokeWidth="0.9"
                 vectorEffect="non-scaling-stroke"
               />
+              {/* Fixed lunar dial, with seven markers turning alongside the lights. */}
+              <g stroke="var(--accent)" fill="none">
+                <circle cx="120" cy="120" r="94" opacity=".24" strokeWidth=".55" />
+                {Array.from({ length: 60 }, (_, i) => (
+                  <path
+                    key={i}
+                    transform={`rotate(${i * 6} 120 120)`}
+                    d={i % 5 === 0 ? 'M120 26v6' : 'M120 26v2.5'}
+                    opacity={i % 5 === 0 ? 0.62 : 0.32}
+                    strokeWidth=".75"
+                  />
+                ))}
+                <path d="M120 13l3 7-3 7-3-7Z M120 253l2.5 5-2.5 5-2.5-5Z" strokeWidth=".9" />
+                <path d="M12 120h16 M212 120h16" opacity=".6" strokeWidth=".8" />
+              </g>
+              <g fill="var(--accent)">
+                <path d="M118 93a27 27 0 1 0 27 34 24 24 0 1 1-27-34Z" opacity=".85" />
+                <path d="M128 93Q129 111 141 112Q129 113 128 131Q127 113 115 112Q127 111 128 93Z" />
+                <path d="M145 89l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" opacity=".7" />
+                <circle cx="107" cy="113" r="1.25" />
+                <circle cx="142" cy="144" r="1" />
+              </g>
               <g ref={haloSpinGroupRef}>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <path
+                    key={i}
+                    transform={`rotate(${(i * 360) / 7} 120 120)`}
+                    d="M120 39l1.8 4-1.8 4-1.8-4Z"
+                    fill="var(--accent)"
+                    opacity=".75"
+                  />
+                ))}
                 <path
                   d="M 178.9 75.3 A 74 74 0 0 0 75.3 61.1"
                   fill="none"
