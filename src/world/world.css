@@ -1,15 +1,33 @@
+/* Keep the page one viewport high. Safari can then pan the magnified scene
+   without moving the long scroll track that drives the camera. */
+.world-scroll {
+  height: 100vh;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  overflow-anchor: none;
+}
+
+.world-scroll::after {
+  content: "";
+  display: block;
+  height: 820vh;
+}
+
+.world-scroll.zoomed,
+body.dossier-open .world-scroll {
+  overflow-y: hidden;
+}
+
 .world-app {
-  position: relative;
+  position: sticky;
+  top: 0;
+  height: 100%;
+  /* Give all fixed layers the same local origin, including the cursor and HUD. */
+  contain: layout paint;
   width: 100%;
   background: #0b0d11;
   color: #ede8df;
   font-family: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
-.world-scroll-runway {
-  width: 100%;
-  height: 920vh;
-  pointer-events: none;
 }
 
 .world-webgl-canvas {

@@ -19,6 +19,7 @@ import {
 } from './world-stations';
 
 export function mountUnifiedWorld({
+  scrollPort,
   canvas,
   fogCanvas,
   boltCanvas,
@@ -213,7 +214,23 @@ export function mountUnifiedWorld({
   let baseFov = 36;
   let lastAppliedFov = 36;
 
+  const viewport = window.visualViewport;
+  function syncZoom() {
+    // Let native pinch and pan inspect the current chapter without scrolling through it.
+    scrollPort.classList.toggle('zoomed', (viewport?.scale ?? 1) > 1.001);
+  }
+  syncZoom();
+  viewport?.addEventListener('resize', syncZoom);
+
+  const scrollRange = () => Math.max(1, scrollPort.scrollHeight - scrollPort.clientHeight);
+  let range = scrollRange();
   function resize() {
+    // Page zoom changes the CSS height of the track. Keep the chapter fraction.
+    const nextRange = scrollRange();
+    if (nextRange !== range) {
+      range = nextRange;
+      scrollPort.scrollTop = targetU * range;
+    }
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     renderer.setSize(w, h, false);
@@ -229,11 +246,11 @@ export function mountUnifiedWorld({
   window.addEventListener('resize', resize, { passive: true });
 
   function updateScrollTarget() {
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    targetU = clamp(window.scrollY / maxScroll, 0, 1);
+    if (scrollRange() !== range) return; // Resize may clamp scrollTop before the resize event.
+    targetU = clamp(scrollPort.scrollTop / range, 0, 1);
   }
   updateScrollTarget();
-  window.addEventListener('scroll', updateScrollTarget, { passive: true });
+  scrollPort.addEventListener('scroll', updateScrollTarget, { passive: true });
 
   function pickActiveStation(clientX, clientY) {
     ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
@@ -1044,8 +1061,7 @@ export function mountUnifiedWorld({
     jumpToStation(id, instant = false) {
       const st = STATIONS.find((s) => s.id === id);
       if (!st) return;
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      window.scrollTo({ top: st.dwellCenter * maxScroll, behavior: instant || reduceMotion ? 'instant' : 'smooth' });
+      scrollPort.scrollTo({ top: st.dwellCenter * range, behavior: instant || reduceMotion ? 'instant' : 'smooth' });
       if (instant || reduceMotion) smoothU = targetU = st.dwellCenter;
     },
     setReadAllDiary(flag) { readAllDiary = flag; deskSt.forceRedraw(); },
@@ -1057,7 +1073,8 @@ export function mountUnifiedWorld({
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('scroll', updateScrollTarget);
+      scrollPort.removeEventListener('scroll', updateScrollTarget);
+      viewport?.removeEventListener('resize', syncZoom);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);

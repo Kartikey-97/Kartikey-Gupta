@@ -17,7 +17,7 @@ export function LanternCursor() {
     if (!lanternEl || !auraEl || !isFinePointer()) return;
 
     const reduceMotion = prefersReducedMotion();
-    document.body.classList.add('lantern-cursor-on');
+    const viewport = window.visualViewport;
 
     const lan = {
       x: -200,
@@ -59,18 +59,13 @@ export function LanternCursor() {
       lan.swingVel *= Math.exp(-dt * 7.8);
       lan.swing += lan.swingVel * dt;
 
-      const vv = window.visualViewport;
-      const vvScale = vv?.scale || 1;
-      // clientX/clientY and position:fixed both share layout-viewport coordinates,
-      // so do NOT add vv.offsetLeft/Top — only invert pinch-zoom scale around the ring anchor.
-      const invScale = vvScale > 1.01 ? 1 / vvScale : 1;
-
-      lanternEl.style.transform = `translate3d(${(lan.x - 15).toFixed(1)}px, ${(
-        lan.y - 4
-      ).toFixed(1)}px, 0) scale(${invScale.toFixed(3)}) rotate(${lan.swing.toFixed(2)}deg)`;
-      auraEl.style.transform = `translate3d(${lan.x.toFixed(1)}px, ${(lan.y + 20).toFixed(
-        1
-      )}px, 0) scale(${invScale.toFixed(3)})`;
+      // The viewport can move under a stationary pointer during a pinch or pan.
+      // Project the screen position back into the scene on every viewport update.
+      const invScale = 1 / (viewport?.scale || 1);
+      const x = (viewport?.offsetLeft ?? 0) + lan.x * invScale;
+      const y = (viewport?.offsetTop ?? 0) + lan.y * invScale;
+      lanternEl.style.transform = `translate3d(${x - 15}px, ${y - 4}px, 0) scale(${invScale}) rotate(${lan.swing.toFixed(2)}deg)`;
+      auraEl.style.transform = `translate3d(${x}px, ${y + 20 * invScale}px, 0) scale(${invScale})`;
 
       const grabbing = isGrabbing3D();
       lanternEl.classList.toggle('is-hidden', grabbing);
@@ -97,15 +92,17 @@ export function LanternCursor() {
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
+      const scale = viewport?.scale || 1;
+      lan.tx = (e.pageX - (viewport?.pageLeft ?? window.scrollX)) * scale;
+      lan.ty = (e.pageY - (viewport?.pageTop ?? window.scrollY)) * scale;
       if (!lan.active) {
-        lan.x = e.clientX;
-        lan.y = e.clientY;
+        lan.x = lan.tx;
+        lan.y = lan.ty;
+        document.body.classList.add('lantern-cursor-on');
         lan.active = true;
         lanternEl.classList.add('visible');
         auraEl.classList.add('visible');
       }
-      lan.tx = e.clientX;
-      lan.ty = e.clientY;
 
       const target = e.target as Element | null;
       const overInput = Boolean(target?.closest?.(INPUT_SEL));
@@ -118,8 +115,11 @@ export function LanternCursor() {
       wake();
     };
 
-    const onLeave = () => {
+    const onLeave = (e: PointerEvent) => {
+      // Pinching ends with a pointerleave for each finger, even with the mouse inside.
+      if (e.pointerType === 'touch') return;
       lan.active = false;
+      document.body.classList.remove('lantern-cursor-on');
       lanternEl.classList.remove('visible');
       auraEl.classList.remove('visible');
       if (lan.rafId) {
@@ -129,20 +129,20 @@ export function LanternCursor() {
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('pointerdown', onMove, { passive: true });
     window.addEventListener('pointerup', wake, { passive: true });
     document.addEventListener('pointerleave', onLeave);
-    window.visualViewport?.addEventListener('resize', wake);
-    window.visualViewport?.addEventListener('scroll', wake);
+    viewport?.addEventListener('resize', wake);
+    viewport?.addEventListener('scroll', wake);
 
     return () => {
       document.body.classList.remove('lantern-cursor-on');
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('pointerdown', onMove);
       window.removeEventListener('pointerup', wake);
       document.removeEventListener('pointerleave', onLeave);
-      window.visualViewport?.removeEventListener('resize', wake);
-      window.visualViewport?.removeEventListener('scroll', wake);
+      viewport?.removeEventListener('resize', wake);
+      viewport?.removeEventListener('scroll', wake);
       if (lan.rafId) cancelAnimationFrame(lan.rafId);
     };
   }, []);

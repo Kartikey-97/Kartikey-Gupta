@@ -32,6 +32,7 @@ interface ExhibitRuntime {
 }
 
 export function WorldExperience({ onReady, onUnavailable }: { onReady: () => void; onUnavailable: () => void }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fogRef = useRef<HTMLCanvasElement | null>(null);
   const boltRef = useRef<HTMLCanvasElement | null>(null);
@@ -106,8 +107,9 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
   }, []);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    if (!canvasRef.current || !scrollRef.current) return;
     const ctrl = mountUnifiedWorld({
+      scrollPort: scrollRef.current,
       canvas: canvasRef.current,
       fogCanvas: fogRef.current,
       boltCanvas: boltRef.current,
@@ -236,6 +238,19 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
       // Keyboard chapter shortcuts 1..5 when not typing in an input/textarea
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Before anything receives focus the browser sends paging keys to the document.
+      const port = scrollRef.current;
+      if (port && e.target === document.body && !e.defaultPrevented && !port.classList.contains('zoomed')) {
+        const page = port.clientHeight * 0.9;
+        const steps: Record<string, number> = {
+          ArrowUp: -40, ArrowDown: 40, PageUp: -page, PageDown: page,
+          ' ': e.shiftKey ? -page : page, Home: -port.scrollHeight, End: port.scrollHeight,
+        };
+        if (Object.hasOwn(steps, e.key)) {
+          e.preventDefault();
+          port.scrollBy(0, steps[e.key]);
+        }
+      }
       const num = Number(e.key);
       if (num >= 1 && num <= STATIONS.length) {
         soundscape.playBrassClick();
@@ -293,6 +308,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
   };
 
   return (
+    <div className="world-scroll" ref={scrollRef} role="region" aria-label="Portfolio chapters" tabIndex={0}>
     <div className="world-app" id="contactFooter">
       <LanternCursor />
 
@@ -953,9 +969,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
           </div>
         </div>
       ) : null}
-
-      {/* Scroll Runway powering the continuous physical camera journey down & up */}
-      <div className="world-scroll-runway" aria-hidden="true" />
+    </div>
     </div>
   );
 }
