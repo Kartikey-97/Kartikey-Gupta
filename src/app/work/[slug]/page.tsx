@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
+import { EditorialArrow } from '@/components/EditorialArrow';
 import '@/components/work-monograph.css';
 
 interface WorkPageProps {
@@ -34,8 +35,9 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
     <main className="mono-page">
       <article className="mono-shell">
         <nav className="mono-topbar" aria-label="Monograph navigation">
-          <Link href="/#work" className="mono-back">
-            ← Portfolio
+          <Link href="/#work" className="mono-back mono-with-arrow">
+            <EditorialArrow dir="left" />
+            <span>Portfolio</span>
           </Link>
           <span className="mono-code">
             {project.code} · {project.year}
@@ -56,9 +58,10 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
                 href={l.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={i === 0 ? 'mono-btn ghost' : 'mono-btn'}
+                className={i === 0 ? 'mono-btn ghost mono-with-arrow' : 'mono-btn mono-with-arrow'}
               >
-                {l.label}
+                <span>{l.label.replace(/\s*↗\s*$/, '')}</span>
+                <EditorialArrow dir="ne" />
               </a>
             ))}
           </div>
@@ -108,12 +111,14 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
         <footer className="mono-next">
           <div>
             <span className="mono-next-label">Next Monograph</span>
-            <Link href={`/work/${nextProject.id}`} className="mono-next-link">
-              {nextProject.title} →
+            <Link href={`/work/${nextProject.id}`} className="mono-next-link mono-with-arrow">
+              <span>{nextProject.title}</span>
+              <EditorialArrow dir="right" />
             </Link>
           </div>
-          <Link href="/#contact" className="mono-back">
-            Contact ↗
+          <Link href="/#contact" className="mono-back mono-with-arrow">
+            <span>Contact</span>
+            <EditorialArrow dir="ne" />
           </Link>
         </footer>
       </article>

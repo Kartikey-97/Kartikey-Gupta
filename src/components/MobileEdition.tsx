@@ -1,16 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
-import { CONTACT_LINKS, PROFILE, RECORD_ITEMS } from '@/content/profile';
+import { PROFILE } from '@/content/profile';
 import { buildLiveDiaryDate } from '@/content/diary';
 import { STACK_PILLARS } from '@/content/stack';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { MIRROR_API_ENDPOINT, QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
 import { soundscape } from '@/engine/shared/soundscape';
+import { clamp, prefersReducedMotion } from '@/engine/shared/canvas-utils';
 import { evaluateClientLayer0, evaluateLocalRAG } from '@/sections/contact/engine/layer0-router';
-import { MobileAtmosphere } from './MobileAtmosphere';
+import {
+  MobileAtmosphere,
+  type HaloControlState,
+  type MobileTheme,
+  type SectionChapter,
+} from './MobileAtmosphere';
 import { MobileFogCurtain } from './MobileFogCurtain';
+import { EditorialArrow } from './EditorialArrow';
 import './mobile-edition.css';
 
 type LensKey = 'failure' | 'refusal' | 'next';
@@ -22,14 +30,47 @@ interface Layer0Result {
   golden?: boolean;
 }
 
-const ABOUT_PARAGRAPHS: string[] = [
-  "I'm Kartikey Gupta, a B.Tech CSE student at ABES Engineering College focused on backend engineering and applied AI systems. I care most about the places software fails quietly: bad inputs, retrieval misses, tail latency, and weak trust boundaries.",
-  "Most of my recent work sits between Python/FastAPI services and ML pipelines: contactless vibration measurement from video (PhaseSight), clause-grounded standards search over tenders (ManakSetu), and a zero-trust service-mesh proxy (CyberMesh). When a system isn't confident, I'd rather surface that than return a convincing guess.",
-  "Previously, I interned at Technoledge India working on Django and an NLP parser. Right now I'm looking for Backend or AI Systems internships where I can build and ship production infrastructure.",
+const CHAPTER_LABELS: Record<SectionChapter, string> = {
+  hero: '',
+  about: 'About',
+  stack: 'Stack',
+  work: 'Selected Work',
+  contact: 'Contact',
+};
+
+const TIMELINE_ITEMS = [
+  {
+    year: '2026',
+    title: 'SWE Intern, Technoledge India',
+    detail: 'Apr to Jun 2026 · Django & NLP Parser',
+  },
+  {
+    year: '2026',
+    title: "1st, Smart ABES Hackathon '26",
+    detail: 'Top 25 InnovaHack · CodeChef 1615',
+  },
+  {
+    year: '2028',
+    title: 'B.Tech CSE, ABES Engg. College',
+    detail: '8.05 CGPA · Expected Jun 2028',
+  },
 ];
 
+/* Plain-English 1-line project descriptions (no jargon or benchmark dumps when closed) */
+const WORK_HOOKS: Record<string, string> = {
+  phasesight: 'Measures machine vibration from plain camera video',
+  manaksetu: 'Finds the exact safety standards required inside tender documents',
+  cybermesh: 'Verifies every service request instead of trusting the internal network',
+};
+
+const THEME_STORAGE_KEY = 'kg-mobile-theme';
+
 export function MobileEdition() {
+  const [chapter, setChapter] = useState<SectionChapter>('hero');
+  const [theme, setTheme] = useState<MobileTheme>('dark');
+  const [wash, setWash] = useState<{ mode: 'dawn' | 'dusk'; x: number; y: number } | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [haloOpacity, setHaloOpacity] = useState(1);
   const [openProjects, setOpenProjects] = useState<Record<string, boolean>>({});
   const [openPillar, setOpenPillar] = useState<string | null>(null);
   const [lenses, setLenses] = useState<Record<string, LensKey>>(() =>
@@ -37,24 +78,172 @@ export function MobileEdition() {
   );
   const [folioStamp, setFolioStamp] = useState('');
   const [copied, setCopied] = useState(false);
+  const [haloPulsing, setHaloPulsing] = useState(false);
 
   const [mirrorOpen, setMirrorOpen] = useState(false);
   const [question, setQuestion] = useState('');
+  const [lastAsked, setLastAsked] = useState<string | null>(null);
   const [mirrorPending, setMirrorPending] = useState(false);
   const [mirrorText, setMirrorText] = useState(
-    "Ask anything about Kartikey's projects, engineering tradeoffs, stack, or internship availability."
+    'Ask about my projects, engineering tradeoffs, tech stack, or internship availability.'
   );
   const [mirrorTone, setMirrorTone] = useState<'normal' | 'lore' | 'golden' | 'adam'>('normal');
 
+  const haloControlRef = useRef<HaloControlState>({ angle: 0, vel: 0, pulseSeq: 0 });
+  const haloSpinGroupRef = useRef<SVGGElement | null>(null);
+  const skyRef = useRef<HTMLDivElement | null>(null);
+  const washTimerRef = useRef<number | null>(null);
+  const switchTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     setFolioStamp(buildLiveDiaryDate(new Date()).folioStamp.replace('FOLIO ENTRY · ', ''));
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark') setTheme(saved);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    const onScroll = () => {
+      const sy = window.scrollY;
+      setScrolled(sy > 40);
+      const fadeEnd = Math.max(240, window.innerHeight * 0.45);
+      setHaloOpacity(Math.max(0, Math.min(1, 1 - sy / fadeEnd)));
+
+      const probe = sy + window.innerHeight * 0.42;
+      const contactEl = document.getElementById('contact');
+      const workEl = document.getElementById('work');
+      const stackEl = document.getElementById('stack');
+      const aboutEl = document.getElementById('about');
+
+      if (contactEl && contactEl.offsetTop <= probe) setChapter('contact');
+      else if (workEl && workEl.offsetTop <= probe) setChapter('work');
+      else if (stackEl && stackEl.offsetTop <= probe) setChapter('stack');
+      else if (aboutEl && aboutEl.offsetTop <= probe) setChapter('about');
+      else setChapter('hero');
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Drive crisp SVG halo rotation + inertia smoothly without React re-renders
+  useEffect(() => {
+    const reduce = prefersReducedMotion();
+    let rafId = 0;
+    let prev = performance.now();
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        prev = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const dt = clamp((now - prev) * 0.001, 0.001, 0.05);
+      prev = now;
+      const ctrl = haloControlRef.current;
+
+      if (!reduce) {
+        ctrl.angle += (5.2 + ctrl.vel) * dt;
+        ctrl.vel *= Math.exp(-dt * 2.4);
+      }
+      if (haloSpinGroupRef.current) {
+        haloSpinGroupRef.current.setAttribute(
+          'transform',
+          `rotate(${ctrl.angle.toFixed(2)} 120 120)`
+        );
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  // Interactive sky gestures: horizontal drag spins halo + swirls wisps; tap rings a resonance pulse!
+  useEffect(() => {
+    const sky = skyRef.current;
+    if (!sky) return;
+
+    let dragging = false;
+    let intent: 'none' | 'spin' | 'scroll' = 'none';
+    let pid: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastT = 0;
+    let moved = 0;
+
+    const onDown = (e: PointerEvent) => {
+      pid = e.pointerId;
+      startX = lastX = e.clientX;
+      startY = e.clientY;
+      lastT = performance.now();
+      moved = 0;
+      intent = 'none';
+      dragging = true;
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== pid) return;
+      const dxStart = e.clientX - startX;
+      const dyStart = e.clientY - startY;
+      moved = Math.max(moved, Math.hypot(dxStart, dyStart));
+
+      if (intent === 'none') {
+        if (Math.hypot(dxStart, dyStart) < 6) return;
+        if (Math.abs(dyStart) > Math.abs(dxStart) * 1.15) {
+          intent = 'scroll';
+          dragging = false;
+          pid = null;
+          return;
+        }
+        intent = 'spin';
+      }
+
+      if (intent !== 'spin') return;
+      const now = performance.now();
+      const dt = Math.max((now - lastT) * 0.001, 0.004);
+      const dx = e.clientX - lastX;
+      const dDeg = dx * 0.65;
+      const ctrl = haloControlRef.current;
+      ctrl.angle += dDeg;
+      ctrl.vel = clamp(ctrl.vel * 0.55 + (dDeg / dt) * 0.45, -240, 240);
+      lastX = e.clientX;
+      lastT = now;
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== pid) return;
+      const wasTap = moved < 10 && intent === 'none';
+      dragging = false;
+      intent = 'none';
+      pid = null;
+
+      if (wasTap) {
+        soundscape.playBrassClick();
+        haloControlRef.current.pulseSeq += 1;
+        haloControlRef.current.vel += 62;
+        setHaloPulsing(false);
+        window.requestAnimationFrame(() => {
+          setHaloPulsing(true);
+          window.setTimeout(() => setHaloPulsing(false), 680);
+        });
+      }
+    };
+
+    sky.addEventListener('pointerdown', onDown, { passive: true });
+    sky.addEventListener('pointermove', onMove, { passive: true });
+    sky.addEventListener('pointerup', onUp, { passive: true });
+    sky.addEventListener('pointercancel', onUp, { passive: true });
+    return () => {
+      sky.removeEventListener('pointerdown', onDown);
+      sky.removeEventListener('pointermove', onMove);
+      sky.removeEventListener('pointerup', onUp);
+      sky.removeEventListener('pointercancel', onUp);
+    };
   }, []);
 
   useEffect(() => {
@@ -65,6 +254,82 @@ export function MobileEdition() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mirrorOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (washTimerRef.current) window.clearTimeout(washTimerRef.current);
+      if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
+    };
+  }, []);
+
+  // Continuous submerged water-wave theme transition starting straight from the Sun/Moon button:
+  // Soft 110px feathered liquid mask + 3 Top-Layer water meniscus rings sweeping edge-to-edge (2.25s)
+  // while wisps dilate softly so there is zero pause and zero sudden snap at completion.
+  const toggleTheme = (e: MouseEvent<HTMLButtonElement>) => {
+    soundscape.playBrassClick();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ox = Math.round(rect.left + rect.width * 0.5);
+    const oy = Math.round(rect.top + rect.height * 0.5);
+    const next: MobileTheme = theme === 'dark' ? 'light' : 'dark';
+    const anim = next === 'light' ? 'dawn' : 'dusk';
+
+    if (washTimerRef.current) window.clearTimeout(washTimerRef.current);
+    if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
+
+    if (prefersReducedMotion()) {
+      setTheme(next);
+      try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* ignore */ }
+      return;
+    }
+
+    // Add +150px beyond farthest corner so the soft feathered wave + trailing ripples exit smoothly
+    const maxR =
+      Math.ceil(
+        Math.hypot(
+          Math.max(ox, window.innerWidth - ox),
+          Math.max(oy, window.innerHeight - oy)
+        )
+      ) + 150;
+    const oxPct = (ox / Math.max(1, window.innerWidth)) * 100;
+    const oyPct = (oy / Math.max(1, window.innerHeight)) * 100;
+
+    document.documentElement.style.setProperty('--dawn-x', `${oxPct.toFixed(2)}%`);
+    document.documentElement.style.setProperty('--dawn-y', `${oyPct.toFixed(2)}%`);
+    document.documentElement.style.setProperty('--dawn-r', `${maxR}px`);
+
+    haloControlRef.current.pulseSeq += 1;
+    haloControlRef.current.vel += next === 'light' ? 68 : -68;
+
+    const docWithVT = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+
+    if (typeof docWithVT.startViewTransition === 'function') {
+      document.documentElement.dataset.dawnAnim = anim;
+      const vt = docWithVT.startViewTransition(() => {
+        flushSync(() => {
+          setTheme(next);
+          setWash({ mode: anim, x: Number(oxPct.toFixed(2)), y: Number(oyPct.toFixed(2)) });
+        });
+      });
+      try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* ignore */ }
+      void vt.finished.finally(() => {
+        delete document.documentElement.dataset.dawnAnim;
+        setWash(null);
+      });
+      return;
+    }
+
+    // Fallback for browsers without View Transitions API
+    setWash({ mode: anim, x: Number(oxPct.toFixed(2)), y: Number(oyPct.toFixed(2)) });
+    switchTimerRef.current = window.setTimeout(() => {
+      setTheme(next);
+      try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* ignore */ }
+    }, 520);
+    washTimerRef.current = window.setTimeout(() => {
+      setWash(null);
+    }, 2400);
+  };
 
   const toggleProject = (id: string) => {
     soundscape.playBrassClick();
@@ -91,6 +356,7 @@ export function MobileEdition() {
     const cleaned = raw.trim();
     if (!cleaned || mirrorPending) return;
     setQuestion('');
+    setLastAsked(cleaned);
     setMirrorOpen(true);
     soundscape.playBrassClick();
 
@@ -140,20 +406,43 @@ export function MobileEdition() {
     }
   };
 
+  const chapterLabel = CHAPTER_LABELS[chapter];
+
   return (
-    <div className="ed-app">
-      {/* Fast 1s vertical gray fog opening */}
+    <div className="ed-app" data-theme={theme}>
       <MobileFogCurtain ready />
+      <MobileAtmosphere chapter={chapter} theme={theme} haloControlRef={haloControlRef} />
 
-      {/* Quiet obsidian Seven Pure Lights halo centerpiece & drifting ambient wisps */}
-      <MobileAtmosphere />
+      {/* Top-Layer water-meniscus ripple host (renders procedural concentric rings ABOVE the theme wave!) */}
+      {wash ? <div className={`ed-vt-ripples is-${wash.mode}`} aria-hidden="true" /> : null}
 
-      {/* Borderless minimal top bar: hairline appears gently on scroll */}
+      {/* Top left stays empty on Hero; fades in active section name once scrolled */}
       <header className={`ed-topbar${scrolled ? ' is-scrolled' : ''}`}>
-        <a href="#top" className="ed-mark" aria-label="Back to top">
-          KG
+        <a
+          href="#top"
+          className={`ed-wayfinder${chapterLabel ? ' is-visible' : ''}`}
+          aria-label={chapterLabel ? `${chapterLabel}, scroll to top` : 'Back to top'}
+        >
+          {chapterLabel}
         </a>
         <nav className="ed-top-actions" aria-label="Quick actions">
+          <button
+            type="button"
+            className="ed-theme-btn"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? (
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="3.1" />
+                <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12.8 9.9A5.4 5.4 0 0 1 6.1 3.2a5.5 5.5 0 1 0 6.7 6.7z" />
+              </svg>
+            )}
+          </button>
           <button type="button" className="ed-top-link" onClick={() => setMirrorOpen(true)}>
             Ask
           </button>
@@ -161,17 +450,74 @@ export function MobileEdition() {
             href={PROFILE.resumeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="ed-top-link"
+            className="ed-top-link ed-with-arrow"
           >
-            CV ↗
+            <span>CV</span>
+            <EditorialArrow dir="ne" />
           </a>
         </nav>
       </header>
 
       <main className="ed-main" id="top">
-        {/* 1. HERO: Open Seven Pure Lights halo above a calm left-aligned editorial intro */}
+        {/* 1. HERO: The Sky */}
         <section className="ed-hero">
-          <div className="ed-hero-sky" aria-hidden="true" />
+          <div
+            className={`ed-halo-layer${haloPulsing ? ' is-pulsing' : ''}`}
+            style={{ opacity: haloOpacity }}
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 240 280" className="ed-halo-svg">
+              <circle
+                cx="120"
+                cy="120"
+                r="100"
+                fill="none"
+                className="ed-halo-outer"
+                strokeWidth="0.9"
+                vectorEffect="non-scaling-stroke"
+              />
+              <g ref={haloSpinGroupRef}>
+                <path
+                  d="M 178.9 75.3 A 74 74 0 0 0 75.3 61.1"
+                  fill="none"
+                  className="ed-halo-arc-main"
+                  strokeWidth="1.05"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  d="M 55.6 156.2 A 74 74 0 0 0 114.6 193.8"
+                  fill="none"
+                  className="ed-halo-arc-soft"
+                  strokeWidth="0.8"
+                  vectorEffect="non-scaling-stroke"
+                />
+                <path
+                  d="M 172.3 172.3 A 74 74 0 0 0 191.5 100.8"
+                  fill="none"
+                  className="ed-halo-arc-sub"
+                  strokeWidth="0.9"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </g>
+              <line
+                x1="120"
+                y1="228"
+                x2="120"
+                y2="258"
+                className="ed-halo-stem"
+                strokeWidth="0.85"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          </div>
+
+          {/* Interactive gesture surface spanning the open Hero sky */}
+          <div
+            ref={skyRef}
+            className="ed-hero-sky"
+            aria-label="Interactive halo: tap to pulse wisps or drag horizontally to spin"
+          />
+
           <div className="ed-hero-copy">
             <p className="ed-hero-eyebrow">Backend &amp; AI Systems · Open for internships</p>
             <h1 className="ed-hero-name">
@@ -181,8 +527,9 @@ export function MobileEdition() {
               I build deterministic backends, grounded RAG pipelines, and optical systems that surface uncertainty instead of hiding it.
             </p>
             <div className="ed-hero-links">
-              <a href="#work" className="ed-text-link is-accent">
-                Selected Work ↓
+              <a href="#work" className="ed-text-link is-accent ed-with-arrow">
+                <span>Selected Work</span>
+                <EditorialArrow dir="down" />
               </a>
               <button
                 type="button"
@@ -195,40 +542,46 @@ export function MobileEdition() {
                 href={PROFILE.resumeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ed-text-link"
+                className="ed-text-link ed-with-arrow"
               >
-                Resume ↗
+                <span>Resume</span>
+                <EditorialArrow dir="ne" />
               </a>
             </div>
           </div>
         </section>
 
-        {/* 2. ABOUT */}
-        <section className="ed-section" id="about">
-          <div className="ed-sec-head">
-            <h2>About</h2>
-            <span className="ed-num">01</span>
+        {/* 2. ABOUT: The Statement & Vertical Timeline Spine */}
+        <section className="ed-about" id="about">
+          <div className="ed-chapter-cue">
+            <span>About</span>
           </div>
+
+          <blockquote className="ed-pullquote">
+            I care most about the places software fails quietly: bad inputs, retrieval misses, tail latency, and weak trust boundaries.
+          </blockquote>
 
           <div className="ed-prose">
-            {ABOUT_PARAGRAPHS.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
+            <p>
+              Most of my recent work sits between Python/FastAPI services and ML pipelines: contactless vibration measurement from video (PhaseSight), clause-grounded standards search over tenders (ManakSetu), and a zero-trust service-mesh proxy (CyberMesh). When a system isn&apos;t confident, I&apos;d rather surface that than return a convincing guess.
+            </p>
+            <p>
+              Previously, I interned at Technoledge India working on Django and an NLP parser. Right now I&apos;m looking for Backend or AI Systems internships where I can build and ship production infrastructure.
+            </p>
           </div>
 
-          <div className="ed-ledger">
-            {RECORD_ITEMS.map((rec) => (
-              <div key={rec.id} className="ed-ledger-row">
-                <div className="ed-ledger-main">
-                  <strong>{rec.title}</strong>
-                  <span>{rec.meta}</span>
+          <ol className="ed-timeline" aria-label="Experience and education timeline">
+            {TIMELINE_ITEMS.map((item) => (
+              <li key={item.title} className="ed-tl-item">
+                <span className="ed-num ed-tl-year">{item.year}</span>
+                <div className="ed-tl-node" aria-hidden="true" />
+                <div className="ed-tl-content">
+                  <strong>{item.title}</strong>
+                  <span>{item.detail}</span>
                 </div>
-                <span className="ed-ledger-tag">
-                  {rec.tag.charAt(0) + rec.tag.slice(1).toLowerCase()}
-                </span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
 
           <div className="ed-sign">
             <span>Kartikey</span>
@@ -236,14 +589,13 @@ export function MobileEdition() {
           </div>
         </section>
 
-        {/* 3. STACK: Clean hairline rows (tap any row to reveal proof notes) */}
-        <section className="ed-section" id="stack">
-          <div className="ed-sec-head">
-            <h2>Stack</h2>
-            <span className="ed-num">02</span>
+        {/* 3. STACK: The Specimen Index */}
+        <section className="ed-stack" id="stack">
+          <div className="ed-chapter-cue is-right">
+            <span>Stack</span>
           </div>
 
-          <div className="ed-stack-list">
+          <div className="ed-spec-list">
             {STACK_PILLARS.map((pillar) => {
               const isOpen = openPillar === pillar.roman;
               const label =
@@ -253,28 +605,30 @@ export function MobileEdition() {
                   ? 'AI & ML'
                   : 'Backend';
               return (
-                <div key={pillar.roman} className="ed-stack-row">
+                <div key={pillar.roman} className={`ed-spec-item${isOpen ? ' is-open' : ''}`}>
                   <button
                     type="button"
-                    className="ed-stack-trigger"
+                    className="ed-spec-trigger"
                     aria-expanded={isOpen}
                     onClick={() => {
                       soundscape.playBrassClick();
                       setOpenPillar((prev) => (prev === pillar.roman ? null : pillar.roman));
                     }}
                   >
-                    <span className="ed-stack-label">{label}</span>
-                    <span className="ed-stack-names">
-                      {pillar.tools.map((t) => t.name).join(', ')}
-                    </span>
-                    <span className={`ed-plus${isOpen ? ' is-open' : ''}`} aria-hidden="true">
-                      +
-                    </span>
+                    <div className="ed-spec-head">
+                      <h2>{label}</h2>
+                      <span className={`ed-plus${isOpen ? ' is-open' : ''}`} aria-hidden="true">
+                        +
+                      </span>
+                    </div>
+                    <p className="ed-spec-line">
+                      {pillar.tools.map((t) => t.name).join(' · ')}
+                    </p>
                   </button>
 
                   <div className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
                     <div className="ed-drawer-inner">
-                      <dl className="ed-stack-proofs">
+                      <dl className="ed-spec-proofs">
                         {pillar.tools.map((t) => (
                           <div key={t.id}>
                             <dt>{t.name}</dt>
@@ -290,14 +644,13 @@ export function MobileEdition() {
           </div>
         </section>
 
-        {/* 4. SELECTED WORK: Box-free hairline index, collapsed by default */}
-        <section className="ed-section" id="work">
-          <div className="ed-sec-head">
-            <h2>Selected Work</h2>
-            <span className="ed-num">03</span>
+        {/* 4. SELECTED WORK: The Numbered Plates */}
+        <section className="ed-work" id="work">
+          <div className="ed-chapter-cue">
+            <span>Selected Work</span>
           </div>
 
-          <div className="ed-work-list">
+          <div className="ed-plate-list">
             {PROJECT_ARTIFACTS.map((item, idx) => {
               const isOpen = Boolean(openProjects[item.id]);
               const lens = lenses[item.id] || 'failure';
@@ -308,36 +661,32 @@ export function MobileEdition() {
                   ? item.refused
                   : item.unfinished;
               const panelId = `ed-panel-${item.id}`;
-              const cleanSub =
-                item.subtitle.charAt(0) + item.subtitle.slice(1).toLowerCase();
+              const hook = WORK_HOOKS[item.id] || item.subtitle;
 
               return (
-                <article key={item.id} className="ed-work-item">
+                <article key={item.id} className={`ed-plate${isOpen ? ' is-open' : ''}`}>
                   <button
                     type="button"
-                    className="ed-work-trigger"
+                    className="ed-plate-trigger"
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => toggleProject(item.id)}
                   >
-                    <span className="ed-num ed-work-idx">
+                    <span className="ed-plate-num" aria-hidden="true">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
-                    <div className="ed-work-titleblock">
+                    <div className="ed-plate-title">
                       <h3>{item.title}</h3>
-                      <span>{cleanSub}</span>
+                      <p className="ed-plate-hook">{hook}</p>
                     </div>
-                    <div className="ed-work-right">
-                      <span className="ed-num">{item.year}</span>
-                      <span className={`ed-plus${isOpen ? ' is-open' : ''}`} aria-hidden="true">
-                        +
-                      </span>
-                    </div>
+                    <span className={`ed-plus${isOpen ? ' is-open' : ''}`} aria-hidden="true">
+                      +
+                    </span>
                   </button>
 
                   <div id={panelId} className={`ed-drawer${isOpen ? ' is-open' : ''}`}>
                     <div className="ed-drawer-inner">
-                      <div className="ed-work-body">
+                      <div className="ed-plate-body">
                         <p className="ed-work-thesis">&ldquo;{item.thesis}&rdquo;</p>
 
                         <div
@@ -366,7 +715,6 @@ export function MobileEdition() {
                         </div>
 
                         <p className="ed-work-copy">{copy}</p>
-                        <p className="ed-work-metric">{item.impactMetric}</p>
                         <p className="ed-work-stack">{item.stack.join(' · ')}</p>
 
                         <div className="ed-work-links">
@@ -376,9 +724,10 @@ export function MobileEdition() {
                                 href={item.links[0].href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="ed-text-link"
+                                className="ed-text-link ed-with-arrow"
                               >
-                                GitHub ↗
+                                <span>GitHub</span>
+                                <EditorialArrow dir="ne" />
                               </a>
                             ) : null}
                             {item.links[1] ? (
@@ -386,14 +735,16 @@ export function MobileEdition() {
                                 href={item.links[1].href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="ed-text-link"
+                                className="ed-text-link ed-with-arrow"
                               >
-                                Live ↗
+                                <span>Live</span>
+                                <EditorialArrow dir="ne" />
                               </a>
                             ) : null}
                           </div>
-                          <Link href={`/work/${item.id}`} className="ed-text-link is-accent">
-                            Read monograph →
+                          <Link href={`/work/${item.id}`} className="ed-text-link is-accent ed-with-arrow">
+                            <span>Read monograph</span>
+                            <EditorialArrow dir="right" />
                           </Link>
                         </div>
                       </div>
@@ -405,56 +756,61 @@ export function MobileEdition() {
           </div>
         </section>
 
-        {/* 5. CONTACT */}
-        <section className="ed-section ed-contact" id="contact">
-          <div className="ed-sec-head">
-            <h2>Contact</h2>
-            <span className="ed-num">04</span>
-          </div>
-          <p className="ed-contact-lead">
-            Open for Backend and AI Systems internships. Reach out directly or ask the mirror about any build above.
-          </p>
-
-          <div className="ed-ledger">
-            {CONTACT_LINKS.map((link) =>
-              link.copyable ? (
-                <div key={link.id} className="ed-contact-row">
-                  <div className="ed-contact-info">
-                    <span className="ed-contact-label">{link.label}</span>
-                    <span className="ed-contact-val">{link.value}</span>
-                  </div>
-                  <button type="button" className="ed-text-link is-accent" onClick={handleCopyEmail}>
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              ) : (
-                <a
-                  key={link.id}
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ed-contact-row"
-                  onClick={() => soundscape.playBrassClick()}
-                >
-                  <div className="ed-contact-info">
-                    <span className="ed-contact-label">{link.label}</span>
-                    <span className="ed-contact-val">{link.value}</span>
-                  </div>
-                  <span className="ed-text-link">{link.actionLabel}</span>
-                </a>
-              )
-            )}
+        {/* 5. CONTACT: The Closing Invitation */}
+        <section className="ed-contact" id="contact">
+          <div className="ed-chapter-cue">
+            <span>Contact</span>
           </div>
 
-          <div className="ed-mirror-cta">
+          <h2 className="ed-closing-head">
+            Open for Backend &amp; AI Systems <em>internships</em>.
+          </h2>
+
+          <div className="ed-email-block">
+            <a href={`mailto:${PROFILE.email}`} className="ed-email-display">
+              {PROFILE.email}
+            </a>
+            <button type="button" className="ed-text-link is-accent" onClick={handleCopyEmail}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+
+          <nav className="ed-closing-links" aria-label="Profile links">
+            <a
+              href={PROFILE.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ed-text-link ed-with-arrow"
+            >
+              <span>GitHub</span>
+              <EditorialArrow dir="ne" />
+            </a>
+            <a
+              href={PROFILE.linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ed-text-link ed-with-arrow"
+            >
+              <span>LinkedIn</span>
+              <EditorialArrow dir="ne" />
+            </a>
+            <a
+              href={PROFILE.resumeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ed-text-link ed-with-arrow"
+            >
+              <span>Resume</span>
+              <EditorialArrow dir="ne" />
+            </a>
             <button
               type="button"
               className="ed-text-link is-accent"
               onClick={() => setMirrorOpen(true)}
             >
-              Ask the Mirror about my work →
+              Ask the Mirror
             </button>
-          </div>
+          </nav>
 
           <footer className="ed-footer">
             <span>{PROFILE.footerTagline}</span>
@@ -463,7 +819,7 @@ export function MobileEdition() {
         </section>
       </main>
 
-      {/* Calm Hairline Mirror Sheet */}
+      {/* Refined Frosted Mirror Bottom Sheet */}
       {mirrorOpen ? (
         <div
           className="ed-sheet-backdrop"
@@ -475,21 +831,43 @@ export function MobileEdition() {
           }}
         >
           <div className="ed-sheet">
+            <div className="ed-sheet-grip" aria-hidden="true" />
             <div className="ed-sheet-head">
-              <strong id="edMirrorTitle">Ask the Mirror</strong>
+              <div className="ed-sheet-title">
+                <svg
+                  viewBox="0 0 22 26"
+                  width="18"
+                  height="22"
+                  fill="none"
+                  className="ed-mirror-icon"
+                  aria-hidden="true"
+                >
+                  <ellipse cx="11" cy="12" rx="7.6" ry="9.8" stroke="currentColor" strokeWidth="1.2" />
+                  <ellipse cx="11" cy="12" rx="5.6" ry="7.8" stroke="currentColor" strokeOpacity="0.32" strokeWidth="0.8" />
+                  <path d="M7.6 9.6L12.8 5.8M8.6 13.8L14.2 9.6" stroke="currentColor" strokeOpacity="0.45" strokeWidth="0.9" strokeLinecap="round" />
+                  <path d="M7.5 23.6h7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+                <div className="ed-sheet-heading-text">
+                  <strong id="edMirrorTitle">Ask the Mirror</strong>
+                  <span>Interactive Q&amp;A</span>
+                </div>
+              </div>
               <button
                 type="button"
                 className="ed-sheet-close"
                 aria-label="Close mirror"
                 onClick={() => setMirrorOpen(false)}
               >
-                Close
+                <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" aria-hidden="true">
+                  <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" />
+                </svg>
               </button>
             </div>
 
             <div className="ed-sheet-body">
+              {lastAsked ? <p className="ed-sheet-asked">&ldquo;{lastAsked}&rdquo;</p> : null}
               <p className={`ed-sheet-reply tone-${mirrorTone}`} aria-live="polite">
-                {mirrorPending ? 'Thinking...' : mirrorText}
+                {mirrorPending ? 'Consulting the archive...' : mirrorText}
               </p>
 
               <div className="ed-sheet-pills">
@@ -522,8 +900,15 @@ export function MobileEdition() {
                 placeholder="Ask about projects, tradeoffs, stack..."
                 aria-label="Ask the mirror a question"
               />
-              <button type="submit" disabled={mirrorPending}>
-                {mirrorPending ? '...' : 'Send'}
+              <button
+                type="submit"
+                className="ed-sheet-send"
+                aria-label="Send question"
+                disabled={mirrorPending}
+              >
+                <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 12.8V3.4M4 7.2L8 3.2l4 4" />
+                </svg>
               </button>
             </form>
           </div>
