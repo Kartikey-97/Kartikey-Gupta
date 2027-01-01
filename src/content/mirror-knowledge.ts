@@ -106,13 +106,13 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     category: 'project',
     source_url: 'https://project-manak-setu.vercel.app/',
     tags: [
-      'manaksetu', 'random', 'forest', 'scikit-learn', 'sklearn', 'features', '14', '1017',
+      'manaksetu', 'accuracy', 'f1', 'baseline', 'synthetic', 'random', 'forest', 'scikit-learn', 'sklearn', 'features', '14', '1017',
       'classification', 'grouped', 'validation', 'rerank', 'scoring', 'ml', 'model', 'mlops',
     ],
     content:
-      'In ManakSetu, Kartikey developed a Random Forest applicability-classification pipeline using 14 retrieval and text-matching features with grouped validation across requirement-standard pairs, combined with deterministic multi-signal reranking and clause-level evidence tracking over 1,017 indexed BIS standard vectors.',
+      'In ManakSetu, Kartikey developed a Random Forest applicability-classification pipeline using 14 retrieval and text-matching features with grouped validation across requirement-standard pairs, combined with deterministic multi-signal reranking and clause-level evidence tracking over 1,017 indexed BIS standard vectors. The Random Forest scored 83.5% accuracy and 74.0% F1 on held-out synthetic requirement–standard pairs. Always predicting “not applicable” scored 66.7% accuracy. The dataset contained 2,000 pairs across 642 requirements, with each requirement kept in one split.',
     answer:
-      'ManakSetu pairs 1,017 Qdrant standard vectors and Gemini embeddings with a Random Forest applicability classifier (14 retrieval/text-matching features, grouped validation), deterministic multi-signal reranking, and evidence-tracked compliance checks.',
+      'ManakSetu uses 14 features to predict whether a BIS standard applies. The Random Forest scored 83.5% accuracy and 74.0% F1 on held-out synthetic requirement–standard pairs. Always predicting “not applicable” scored 66.7% accuracy. The dataset contained 2,000 pairs across 642 requirements, with each requirement kept in one split.',
   },
   {
     id: 'cybermesh-overview',
@@ -127,7 +127,7 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     content:
       'CyberMesh (Python, FastAPI, Docker, JWT, DPoP, SSE; live at cyber-mesh.vercel.app, plus cybermesh-sdk on PyPI) is a zero-trust service-mesh proxy implementing RS256 identity verification, DPoP Proof-of-Possession signatures, JTI replay protection, and in-flight service revocation for inter-service traffic, alongside SSE telemetry and auto-learned policies.',
     answer:
-      'CyberMesh is a zero-trust FastAPI service-mesh proxy enforcing RS256 identity, DPoP Proof-of-Possession, JTI replay protection, and instant revocation, measured at 4.90 ms P99 latency with 7/7 attack scenarios blocked (plus cybermesh-sdk on PyPI).',
+      'CyberMesh is a zero-trust FastAPI service-mesh proxy enforcing RS256 identity, DPoP Proof-of-Possession, JTI replay protection, and instant revocation, with 3.68 ms of P99 overhead versus direct calls. Simulations covered token replay, invalid tokens and lateral movement.',
   },
   {
     id: 'cybermesh-benchmarks',
@@ -135,14 +135,14 @@ export const KNOWLEDGE_CHUNKS: KnowledgeChunk[] = [
     category: 'project',
     source_url: 'https://cyber-mesh.vercel.app/',
     tags: [
-      'cybermesh', 'latency', 'p99', '4.90', '3.68', 'overhead', 'benchmark', '200',
-      'attack', 'attacks', '7/7', 'forged', 'sql-injection', 'reconnaissance', 'lateral-movement',
+      'cybermesh', 'latency', 'p99', '3.68', 'overhead', 'benchmark', '200',
+      'attack', 'attacks', 'forged', 'sql-injection', 'reconnaissance', 'lateral-movement',
       'security', 'validation', 'performance',
     ],
     content:
-      'CyberMesh adds +3.68 ms P99 proxy overhead over direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests) and blocks token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral movement across 7 simulated attack scenarios.',
+      'Across 200 requests per path, CyberMesh added 3.68 ms at P99 compared with direct calls. In simulations, it blocked token replay, invalid tokens, lateral movement and rate-limit abuse. It flagged SQL injection and endpoint scans.',
     answer:
-      'Across 200 requests, CyberMesh adds +3.68 ms P99 proxy overhead over direct calls (4.90 ms total DPoP path) and blocks token replay, forged tokens, SQLi, reconnaissance, and lateral movement.',
+      'Across 200 requests per path, CyberMesh added 3.68 ms at P99 compared with direct calls. In simulations, it blocked token replay, invalid tokens, lateral movement and rate-limit abuse. It flagged SQL injection and endpoint scans.',
   },
   {
     id: 'projects-summary',

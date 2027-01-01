@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { useModalFocus } from '@/components/useModalFocus';
 import { PROFILE } from '@/content/profile';
-import { buildLiveDiaryDate } from '@/content/diary';
+import { buildLiveDiaryDate, DIARY_PARAGRAPHS } from '@/content/diary';
 import { STACK_PILLARS } from '@/content/stack';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { MIRROR_API_ENDPOINT, QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
@@ -57,21 +57,16 @@ const TIMELINE_ITEMS = [
   },
 ];
 
-/* Plain-English 1-line project descriptions (no jargon or benchmark dumps when closed) */
-const WORK_HOOKS: Record<string, string> = {
-  phasesight: 'Measures machine vibration from plain camera video',
-  manaksetu: 'Finds the exact safety standards required inside tender documents',
-  cybermesh: 'Verifies every service request instead of trusting the internal network',
-};
-
 const THEME_STORAGE_KEY = 'kg-mobile-theme';
 
-export function MobileEdition() {
+export function MobileEdition({ onReady }: { onReady?: () => void }) {
+  useEffect(() => { onReady?.(); }, [onReady]);
   const [chapter, setChapter] = useState<SectionChapter>('hero');
   const [theme, setTheme] = useState<MobileTheme>('dark');
   const [wash, setWash] = useState<{ mode: 'dawn' | 'dusk'; x: number; y: number } | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [haloOpacity, setHaloOpacity] = useState(1);
+  const haloLayerRef = useRef<HTMLDivElement>(null);
+  const haloVisible = useRef(true);
   const [openProjects, setOpenProjects] = useState<Record<string, boolean>>({});
   const [openPillar, setOpenPillar] = useState<string | null>(null);
   const [lenses, setLenses] = useState<Record<string, LensKey>>(() =>
@@ -111,7 +106,7 @@ export function MobileEdition() {
       const sy = window.scrollY;
       setScrolled(sy > 40);
       const fadeEnd = Math.max(240, window.innerHeight * 0.45);
-      setHaloOpacity(Math.max(0, Math.min(1, 1 - sy / fadeEnd)));
+      const opacity = Math.max(0, Math.min(1, 1 - sy / fadeEnd));
 
       const probe = sy + window.innerHeight * 0.42;
       const contactEl = document.getElementById('contact');
@@ -124,6 +119,11 @@ export function MobileEdition() {
       else if (stackEl && stackEl.offsetTop <= probe) setChapter('stack');
       else if (aboutEl && aboutEl.offsetTop <= probe) setChapter('about');
       else setChapter('hero');
+      // Keep continuous fading off React's render path, after layout reads.
+      if (haloLayerRef.current && (opacity > 0 || haloVisible.current)) {
+        haloLayerRef.current.style.opacity = String(opacity);
+      }
+      haloVisible.current = opacity > 0;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -156,7 +156,7 @@ export function MobileEdition() {
         ctrl.angle += (5.2 + ctrl.vel) * dt;
         ctrl.vel *= Math.exp(-dt * 2.4);
       }
-      if (haloSpinGroupRef.current) {
+      if (haloVisible.current && haloSpinGroupRef.current) {
         haloSpinGroupRef.current.setAttribute(
           'transform',
           `rotate(${ctrl.angle.toFixed(2)} 120 120)`
@@ -420,22 +420,20 @@ export function MobileEdition() {
 
   return (
     <div className="ed-app" data-theme={theme}>
-      <MobileFogCurtain ready />
+      {!onReady && <MobileFogCurtain ready />}
       <MobileAtmosphere chapter={chapter} theme={theme} haloControlRef={haloControlRef} />
 
       {/* Top-Layer water-meniscus ripple host (renders procedural concentric rings ABOVE the theme wave!) */}
       {wash ? <div className={`ed-vt-ripples is-${wash.mode}`} aria-hidden="true" /> : null}
 
-      {/* Top left stays empty on Hero; fades in active section name once scrolled */}
       <header className={`ed-topbar${scrolled ? ' is-scrolled' : ''}`}>
-        <a
-          href="#top"
-          tabIndex={chapterLabel ? 0 : -1}
-          className={`ed-wayfinder${chapterLabel ? ' is-visible' : ''}`}
-          aria-label={chapterLabel ? `${chapterLabel}, scroll to top` : 'Back to top'}
-        >
-          {chapterLabel}
-        </a>
+        {chapterLabel ? (
+          <a href="#top" className="ed-wayfinder" aria-label={`${chapterLabel}, scroll to top`}>
+            {chapterLabel}
+          </a>
+        ) : (
+          <a href="/overview" className="ed-top-link">Quick view</a>
+        )}
         <nav className="ed-top-actions" aria-label="Quick actions">
           <button
             type="button"
@@ -474,7 +472,7 @@ export function MobileEdition() {
         <section className="ed-hero">
           <div
             className={`ed-halo-layer${haloPulsing ? ' is-pulsing' : ''}`}
-            style={{ opacity: haloOpacity }}
+            ref={haloLayerRef}
             aria-hidden="true"
           >
             <svg viewBox="0 0 240 280" className="ed-halo-svg">
@@ -566,7 +564,7 @@ export function MobileEdition() {
               {PROFILE.firstName} <em>{PROFILE.lastName}</em>
             </h1>
             <p className="ed-hero-lead">
-              I build deterministic backends, grounded RAG pipelines, and optical systems that surface uncertainty instead of hiding it.
+              {PROFILE.headline}
             </p>
             <div className="ed-hero-links">
               <a href="#work" className="ed-text-link is-accent ed-with-arrow">
@@ -595,21 +593,9 @@ export function MobileEdition() {
 
         {/* 2. ABOUT: The Statement & Vertical Timeline Spine */}
         <section className="ed-about" id="about">
-          <div className="ed-chapter-cue">
-            <span>About</span>
-          </div>
-
-          <blockquote className="ed-pullquote">
-            I care most about the places software fails quietly: bad inputs, retrieval misses, tail latency, and weak trust boundaries.
-          </blockquote>
-
+          <h2 className="ed-about-title">About me</h2>
           <div className="ed-prose">
-            <p>
-              I’m Kartikey, a Computer Science student at ABES Engineering College, graduating in 2028. At Technoledge India, I built a resume parser that uses page layout to keep multi-column documents in reading order.
-            </p>
-            <p>
-              I’m looking for a backend or AI systems internship where I can work on search, APIs, and the infrastructure behind them.
-            </p>
+            {DIARY_PARAGRAPHS.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
           </div>
 
           <ol className="ed-timeline" aria-label="Experience and education timeline">
@@ -645,7 +631,7 @@ export function MobileEdition() {
                   ? 'Languages'
                   : pillar.roman === 'II'
                   ? 'AI & ML'
-                  : 'Backend';
+                  : 'Systems & tools';
               return (
                 <div key={pillar.roman} className={`ed-spec-item${isOpen ? ' is-open' : ''}`}>
                   <button
@@ -703,7 +689,7 @@ export function MobileEdition() {
                   ? item.refused
                   : item.unfinished;
               const panelId = `ed-panel-${item.id}`;
-              const hook = WORK_HOOKS[item.id] || item.subtitle;
+              const hook = item.cardSummary;
 
               return (
                 <article key={item.id} className={`ed-plate${isOpen ? ' is-open' : ''}`}>
@@ -739,9 +725,9 @@ export function MobileEdition() {
                         >
                           {(
                             [
-                              ['failure', 'Broke first'],
-                              ['refusal', 'Refused'],
-                              ['next', 'Open next'],
+                              ['failure', 'Problem'],
+                              ['refusal', 'Decision'],
+                              ['next', 'Next steps'],
                             ] as const
                           ).map(([k, label]) => (
                             <button
@@ -856,7 +842,7 @@ export function MobileEdition() {
 
           <footer className="ed-footer">
             <span>{PROFILE.footerTagline}</span>
-            <span className="ed-num">2026</span>
+            <span className="ed-num">{folioStamp.slice(0, 4)}</span>
           </footer>
         </section>
       </main>

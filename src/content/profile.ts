@@ -19,7 +19,7 @@ export const PROFILE = {
   lastName: 'Gupta',
   role: 'Backend · AI Systems',
   headline:
-    'Building reliable backend and AI systems across machine perception, information retrieval, and infrastructure.',
+    'I build APIs, search systems and tools for working with AI.',
   availability: 'Open for Internships',
   email: 'kartikey_gupta@icloud.com',
   githubUrl: 'https://github.com/Kartikey-97',
@@ -51,12 +51,12 @@ export const RECORD_ITEMS: RecordItem[] = [
     id: 'experience',
     tag: 'EXPERIENCE',
     title: 'SWE Intern · Technoledge India',
-    meta: 'Apr to Jun 2026 · Django & NLP Parser',
+    meta: 'Apr–Jun 2026 · Django & NLP',
   },
   {
     id: 'education',
     tag: 'EDUCATION',
-    title: 'B.Tech CSE · ABES Engg. College',
+    title: 'B.Tech CSE · ABES Engineering College',
     meta: '8.05 CGPA · Expected Jun 2028',
   },
   {

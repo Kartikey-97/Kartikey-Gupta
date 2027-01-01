@@ -29,7 +29,6 @@ interface MobileFogCurtainProps {
  */
 export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
   const [mounted, setMounted] = useState(true);
-  const [parting, setParting] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -114,7 +113,6 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
       if (disposed) return;
       isParting = true;
       partStartSec = performance.now() * 0.001;
-      setParting(true);
     }, holdMs);
 
     const render = (now: number) => {
@@ -174,12 +172,8 @@ export function MobileFogCurtain({ ready = true }: MobileFogCurtainProps) {
   if (!mounted) return null;
 
   return (
-    <div className={`ml-fog-curtain${parting ? ' is-parting' : ''}`} aria-hidden="true">
+    <div className="ml-fog-curtain" aria-hidden="true">
       <canvas ref={canvasRef} className="ml-fog-curtain-canvas" />
-      <div className="ml-fog-curtain-sigil">
-        <span className="ml-fog-curtain-dot" />
-        <span>Above the Gray Fog</span>
-      </div>
     </div>
   );
 }

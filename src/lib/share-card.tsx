@@ -7,7 +7,7 @@ import type { ProjectArtifact } from '@/content/projects';
 export const cardSize = { width: 1200, height: 630 };
 
 export async function renderCard(project?: ProjectArtifact) {
-  const art = project?.media.coverImage ?? '/assets/fool-back.webp';
+  const art = project?.media.coverImage ?? '/assets/arcana-v4/share.webp';
   const width = project ? 456 : 336;
   const [image, font] = await Promise.all([
     sharp(join(process.cwd(), 'public', art)).resize(width).png().toBuffer(),

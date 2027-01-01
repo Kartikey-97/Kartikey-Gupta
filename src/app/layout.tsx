@@ -24,7 +24,7 @@ const cinzel = Cinzel({
 });
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ['latin'],
-  weight: ['500', '600'],
+  weight: 'variable',
   style: ['normal', 'italic'],
   variable: '--font-cormorant-garamond',
   display: 'swap',
@@ -93,9 +93,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={fontClasses}>
-      <head>
-        <link rel="preload" as="image" media="(min-width: 781px) and (min-height: 541px)" href="/assets/fool-back.webp" type="image/webp" />
-      </head>
       <body id="top">{children}</body>
     </html>
   );

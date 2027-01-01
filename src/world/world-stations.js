@@ -1,9 +1,8 @@
 import * as THREE from 'three';
+import { bindDiaryWash, createFlyingInk } from './diary-effects';
 import { clamp, lerp, smoothstep, makeCanvas, loadFirstImage, getResolvedFont } from '@/engine/shared/canvas-utils';
 import { DIARY_MARGIN_NOTES, DIARY_PARAGRAPHS, buildLiveDiaryDate } from '@/content/diary';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
-import { compileArtworkPBR } from '@/sections/hero/engine/tarot-pbr';
-import { createRoundedRectShape, createSculptedFaceGeometry } from '@/sections/hero/engine/card-geometry';
 import { getStrokeForChar, sampleGlyphStroke } from '@/sections/about/engine/glyph-strokes';
 import {
   createVictorianBarrelPBR,
@@ -57,81 +56,7 @@ import { createLiveMirrorGlassCanvas } from '@/sections/contact/engine/mirror-gl
 import { create3DFrankMushrooms } from '@/sections/contact/engine/frank-mushrooms-3d';
 import { WORLD_ANCHORS } from './world-spline';
 
-/* =========================================================================
-   STATION 0 — MONUMENTAL SCULPTED 3D TAROT CARD (Matches Classic / Scale!)
-   ========================================================================= */
-export function buildCardStation(renderer, disposables) {
-  const root = new THREE.Group();
-  root.position.copy(WORLD_ANCHORS.card);
-  const tiltGroup = new THREE.Group();
-  const flipGroup = new THREE.Group();
-  tiltGroup.add(flipGroup);
-  root.add(tiltGroup);
-
-  let hitMesh = null;
-
-  async function loadArt() {
-    const [frontRes, backRes] = await Promise.all([
-      loadFirstImage(['/assets/seer-front.webp']),
-      loadFirstImage(['/assets/fool-back.webp']),
-    ]);
-    const fImg = frontRes?.img || backRes?.img;
-    const bImg = backRes?.img || frontRes?.img;
-    if (!fImg || !bImg) return;
-
-    const frontMaps = compileArtworkPBR(fImg, renderer, 'illustrated-seer', 0.0);
-    const backMaps = compileArtworkPBR(bImg, renderer, 'fool-reverse', 0.0);
-
-    const cardW = 2.65;
-    const cardH = cardW / backMaps.aspect;
-    const cardR = 0.086;
-    const cardDepth = 0.054;
-    const bevelT = 0.013;
-
-    const bodyGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(cardW, cardH, cardR), {
-      depth: cardDepth, bevelEnabled: true, bevelThickness: bevelT, bevelSize: 0.013, bevelSegments: 3, curveSegments: 16,
-    });
-    bodyGeo.translate(0, 0, -cardDepth / 2);
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0xb99352, metalness: 0.88, roughness: 0.25, fog: false });
-    flipGroup.add(new THREE.Mesh(bodyGeo, edgeMat));
-
-    const makeFaceMat = (maps) =>
-      new THREE.MeshPhysicalMaterial({
-        map: maps.map, normalMap: maps.normalMap, normalScale: new THREE.Vector2(1.38, 1.38),
-        roughnessMap: maps.roughnessMap, roughness: 1.0, metalnessMap: maps.metalnessMap, metalness: 1.0,
-        emissive: new THREE.Color(0xfff0cf), emissiveMap: maps.emissiveMap, emissiveIntensity: 0.16,
-        clearcoat: 0.16, clearcoatRoughness: 0.38, fog: false,
-      });
-
-    const zOff = cardDepth / 2 + bevelT + 0.002;
-    const foolGeo = createSculptedFaceGeometry(cardW, cardH, cardR, backMaps.macroHeight, backMaps.w, backMaps.h, 0.016);
-    const foolMat = makeFaceMat(backMaps);
-    const foolMesh = new THREE.Mesh(foolGeo, foolMat);
-    foolMesh.position.z = zOff;
-    flipGroup.add(foolMesh);
-
-    const seerGeo = createSculptedFaceGeometry(cardW, cardH, cardR, frontMaps.macroHeight, frontMaps.w, frontMaps.h, 0.016);
-    const seerMat = makeFaceMat(frontMaps);
-    const seerMesh = new THREE.Mesh(seerGeo, seerMat);
-    seerMesh.position.z = -zOff;
-    seerMesh.rotation.y = Math.PI;
-    flipGroup.add(seerMesh);
-
-    const hGeo = new THREE.PlaneGeometry(cardW, cardH);
-    const hMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false, side: THREE.DoubleSide });
-    hitMesh = new THREE.Mesh(hGeo, hMat);
-    hitMesh.userData.station = 'card';
-    flipGroup.add(hitMesh);
-
-    disposables.push(
-      bodyGeo, edgeMat, foolGeo, foolMat, seerGeo, seerMat, hGeo, hMat,
-      frontMaps.map, frontMaps.normalMap, frontMaps.roughnessMap, frontMaps.metalnessMap, frontMaps.emissiveMap,
-      backMaps.map, backMaps.normalMap, backMaps.roughnessMap, backMaps.metalnessMap, backMaps.emissiveMap
-    );
-  }
-
-  return { root, tiltGroup, flipGroup, getHitTargets: () => (hitMesh ? [hitMesh] : []), loadArt };
-}
+export { buildCardStation } from '@/sections/hero/engine/arcana/card';
 
 /* =========================================================================
    STATION 1 — FULL-CRAFT STUDY DESK (UPRIGHT LANTERN, REAL FOUNTAIN PEN,
@@ -162,24 +87,38 @@ export function buildDeskStation(renderer, disposables) {
   const PH = 960;
   const baseCv = makeCanvas(PW, PH);
   const bctx = baseCv.getContext('2d');
-  const inkCv = makeCanvas(PW, PH);
+  const inkCv = makeCanvas(1, 1);
   const ictx = inkCv.getContext('2d');
   // Supersample the ink without moving the pen or changing the line breaks.
   const inkScale = window.devicePixelRatio > 1 && renderer.capabilities.maxTextureSize >= 2304 ? 1.5 : 1;
-  const paperCv = makeCanvas(PW * inkScale, PH * inkScale);
-  const pctx = paperCv.getContext('2d');
-  pctx.scale(inkScale, inkScale);
-
-  const paperTex = new THREE.CanvasTexture(paperCv);
-  paperTex.colorSpace = THREE.SRGBColorSpace;
-  paperTex.generateMipmaps = false;
-  paperTex.minFilter = THREE.LinearFilter;
-  paperTex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-  disposables.push(paperTex);
-
-  const paperGeo = new THREE.PlaneGeometry(SHEET_W, SHEET_H);
+  // Keep one continuous sheet (including its hit-test UVs), but give each
+  // group its own canvas. Only dirty tiles upload, without a GPU readback.
+  const columns = 3, rows = 5, pad = 2;
+  const tileW = PW / columns, tileH = PH / rows;
+  const paperGeo = new THREE.PlaneGeometry(SHEET_W, SHEET_H, columns, rows);
   paperGeo.rotateX(-Math.PI / 2);
-  const paperMesh = new THREE.Mesh(paperGeo, new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.92, metalness: 0.02 }));
+  const tiles = Array.from({ length: columns * rows }, (_, i) => {
+    // Overlap by two paper pixels so bilinear filtering crosses each seam.
+    const x = (i % columns) * tileW - pad;
+    const y = Math.floor(i / columns) * tileH - pad;
+    const width = tileW + 2 * pad, height = tileH + 2 * pad;
+    const cv = makeCanvas(width * inkScale, height * inkScale);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(inkScale, 0, 0, inkScale, -x * inkScale, -y * inkScale);
+    const map = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
+    map.repeat.set(PW / width, PH / height);
+    map.offset.set(-x / width, (y + height - PH) / height);
+    const material = new THREE.MeshStandardMaterial({ map, roughness: .92, metalness: .02 });
+    paperGeo.addGroup(i * 6, 6, i);
+    disposables.push(map, material);
+    return { x, y, width, height, ctx, material };
+  });
+  const paperMesh = new THREE.Mesh(paperGeo, tiles.map(tile => tile.material));
+  // Draw the opaque page before the full-screen leather and wood underneath.
+  paperMesh.renderOrder = -3;
   paperMesh.position.set(0, 0.044, 0);
   paperMesh.userData.station = 'desk';
   root.add(paperMesh);
@@ -257,25 +196,34 @@ export function buildDeskStation(renderer, disposables) {
   disposables.push(sheetShadowTex, sheetShadowMat, sheetShadowGeo, aoDiscTex, aoDiscGeo, lanternShadowMat, penShadowTex, penShadowGeo, penShadowMat);
 
   // Classic-Grade 3D Escaping Ink Letters Group (peels REAL letters directly off the written diary sentences!)
-  const escapingGroup = new THREE.Group();
-  root.add(escapingGroup);
-  const sharedLetterGeo = new THREE.PlaneGeometry(1, 1);
-  sharedLetterGeo.rotateX(-Math.PI / 2);
+  const wash = bindDiaryWash(paperMesh.material);
+  const flyingInk = createFlyingInk(root, aoDiscGeo, aoDiscTex, renderer, disposables);
   let activeEscapers = [];
+  const sealX = 1380, sealY = 780;
+  const emperorPaths = [
+    'M100 10 L108 26 L100 42 L92 26 Z',
+    'M90 30 L72 19 L76 34 L66 36 L78 46 L74 52 L88 47 L93 40 Z',
+    'M110 30 L128 19 L124 34 L134 36 L122 46 L126 52 L112 47 L107 40 Z',
+    'M100 45 L103 53 L111 56 L103 59 L100 67 L97 59 L89 56 L97 53 Z',
+    'M74 82 C62 66, 52 46, 48 26 C57 42, 66 56, 72 64 L76 54 C79 65, 81 74, 83 80 Z',
+    'M126 82 C138 66, 148 46, 152 26 C143 42, 134 56, 128 64 L124 54 C121 65, 119 74, 117 80 Z',
+    'M68 92 C48 82, 30 70, 14 54 C20 74, 28 92, 42 104 L30 104 C40 116, 50 124, 62 128 L52 132 C60 136, 67 136, 74 134 C65 120, 64 106, 68 92 Z',
+    'M132 92 C152 82, 170 70, 186 54 C180 74, 172 92, 158 104 L170 104 C160 116, 150 124, 138 128 L148 132 C140 136, 133 136, 126 134 C135 120, 136 106, 132 92 Z',
+    'M100 69 C78 69, 62 85, 62 106 C62 123, 72 136, 86 141 C77 132, 74 118, 78 104 C82 90, 95 82, 108 84 C122 86, 130 98, 127 112 C125 122, 118 130, 108 134 C126 132, 138 119, 138 104 C138 84, 122 69, 100 69 Z',
+    'M104 92 C94 92, 86 100, 88 111 C90 121, 101 127, 112 123 C119 120, 122 113, 120 106 C117 114, 110 117, 103 115 C97 113, 95 106, 98 101 C100 97, 105 96, 109 98 C108 94, 106 92, 104 92 Z',
+    'M69 138 L52 174 L74 162 L85 186 L92 150 C83 148, 75 144, 69 138 Z',
+    'M131 138 L148 174 L126 162 L104 198 L108 150 C117 148, 125 144, 131 138 Z',
+  ].map(d => new Path2D(d));
+  // Introduce the seal with the opening lines, while there is ink to lift.
+  const sealOpacity = progress => smoothstep(.04, .16, progress);
+  const sealReady = () => sealOpacity(lastDiaryProg) >= .25;
   let emperorHover = false;
   let emperorDistortEnd = 0;
   let corruptionLevel = 0;
   let lastDiaryProg = 0;
-  disposables.push(sharedLetterGeo);
-
   function clearEscapingLetters() {
-    for (const e of activeEscapers) {
-      escapingGroup.remove(e.group);
-      escapingGroup.remove(e.shadow);
-      e.mat.dispose();
-      e.shadowMat.dispose();
-      e.tex.dispose();
-    }
+    for (const e of activeEscapers) if (e.airborne) invalidateGlyph(glyphList[e.glyphIdx]);
+    flyingInk.clear();
     activeEscapers = [];
   }
 
@@ -292,66 +240,23 @@ export function buildDeskStation(renderer, disposables) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
-    const count = Math.min(22, pool.length);
+    const count = Math.min(flyingInk.capacity, pool.length);
     const picked = pool.slice(0, count);
 
+    flyingInk.prepare(picked.map(i => glyphList[i]));
     picked.forEach((glyphIdx, i) => {
       const info = glyphList[glyphIdx];
-      const cv = makeCanvas(128, 128);
-      const c = cv.getContext('2d');
-      c.clearRect(0, 0, 128, 128);
-      c.font = `${info.weight} 72px ${getResolvedFont('--font-charm', '"Charm", Georgia, serif')}`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = '#140e0a';
-      c.fillText(info.ch, 64, 66);
-      const tex = new THREE.CanvasTexture(cv);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-
-      const mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        alphaTest: 0.30,
-        roughness: 0.28,
-        metalness: 0.22,
-        emissive: new THREE.Color(0x16327a),
-        emissiveIntensity: 0.32,
-        side: THREE.DoubleSide,
-        transparent: true,
-      });
-
-      // Stack 3 micro-offset slices so every lifted ink glyph has real physical 3D thickness as it tumbles!
-      const grp = new THREE.Group();
-      for (let s = 0; s < 3; s++) {
-        const m = new THREE.Mesh(sharedLetterGeo, mat);
-        m.position.y = s * 0.012;
-        grp.add(m);
-      }
       const worldPerPx = SHEET_H / PH;
       const planeSize = (128 / 72) * info.fontSize * worldPerPx * 1.12;
-      grp.scale.setScalar(planeSize);
+
 
       const px = info.x + info.w * 0.5;
       const py = info.y - info.h * 0.32;
       const bx = (px / PW - 0.5) * SHEET_W;
       const bz = (py / PH - 0.5) * SHEET_H;
-      grp.position.set(bx, 0.055, bz);
-      grp.visible = false;
-      escapingGroup.add(grp);
-
-      const shadowMat = new THREE.MeshBasicMaterial({ map: aoDiscTex, transparent: true, opacity: 0, depthWrite: false });
-      const shadow = new THREE.Mesh(aoDiscGeo, shadowMat);
-      shadow.position.set(bx, 0.0465, bz);
-      shadow.scale.setScalar(planeSize * 0.65);
-      escapingGroup.add(shadow);
-
       activeEscapers.push({
         glyphIdx,
-        group: grp,
-        shadow,
-        mat,
-        shadowMat,
-        tex,
+        slot: i,
         bx,
         bz,
         planeSize,
@@ -375,18 +280,19 @@ export function buildDeskStation(renderer, disposables) {
   underMesh.position.set(0.09, 0.039, 0.06);
   underMesh.rotation.y = -0.018;
   root.add(underMesh);
-  disposables.push(paperGeo, paperMesh.material, underGeo, underMesh.material);
+  disposables.push(paperGeo, underGeo, underMesh.material);
 
   const liveDate = buildLiveDiaryDate(new Date());
   let paperBgImg = null;
   let baseDirty = true;
   let glyphList = [];
+  let marginFont, marginLines;
   let sigGlyphs = [];
   let segments = [];
   let totalTimelineUnits = 1;
   let sigInfo = { x0: 760, x1: 1030, y: PH - 84, text: '— Kartikey' };
-  let lastBucket = -1;
-  let lastUploadMs = 0;
+  let lastPaintedUnit = -1;
+  let strokeSpeed = 0;
 
   // Pre-baked soft capillary sepia ink-bleed sprite (20x faster than allocating radial gradients per letter!)
   const bleedSprite = makeCanvas(48, 48);
@@ -482,6 +388,9 @@ export function buildDeskStation(renderer, disposables) {
       ...DIARY_PARAGRAPHS.map((p, idx) => ({ text: p, isDate: false, paraIdx: idx + 1 })),
     ];
 
+    marginFont = `italic 600 31px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
+    ictx.font = marginFont;
+    marginLines = DIARY_MARGIN_NOTES.map(note => wrapText(ictx, note.text, 344));
     glyphList = [];
     const LEFT_X = 96;
     const MAX_LINE_W = 966;
@@ -633,7 +542,7 @@ export function buildDeskStation(renderer, disposables) {
             const isNewPara = g.paraIdx !== prevG.paraIdx;
             pushSeg({
               type: 'travel',
-              dur: isNewPara ? 16 : 11,
+              dur: isNewPara ? 32 : 26,
               x0: prevEnd.x,
               y0: prevEnd.y,
               x1: startPt.x,
@@ -710,9 +619,17 @@ export function buildDeskStation(renderer, disposables) {
       }
     }
 
+    // Give contiguous letters a shared join, including letters that start
+    // on the right and double back. Explicit pen lifts retain their own arcs.
+    for (let i = 1; i < segments.length; i++) {
+      const a = segments[i-1], b = segments[i];
+      if (!a.g || !b.g) continue;
+      const join = { x: b.g.x, y: b.g.y - b.g.h * .22 };
+      a.exit = b.entry = join;
+    }
     totalTimelineUnits = Math.max(1, cursor);
     baseDirty = false;
-    lastBucket = -1;
+    lastPaintedUnit = -1;
   }
 
   // Re-bake as soon as Charm webfont finishes loading so Safari metrics are 100% exact!
@@ -720,12 +637,12 @@ export function buildDeskStation(renderer, disposables) {
     document.fonts.ready.then(() => { baseDirty = true; });
   }
 
-  const fallbackImg = new Image();
-  fallbackImg.onload = () => { if (!paperBgImg) { paperBgImg = fallbackImg; baseDirty = true; } };
-  fallbackImg.src = createFallbackPaperUrl();
-
   const realImg = new Image();
   realImg.onload = () => { paperBgImg = realImg; baseDirty = true; };
+  realImg.onerror = () => {
+    realImg.onerror = null;
+    realImg.src = createFallbackPaperUrl();
+  };
   realImg.src = '/assets/archival-paper.webp';
 
   // --- UPRIGHT 3D VICTORIAN DESK LANTERN (Stands 100% upright ON desk, clear of top-left HUD text!) ---
@@ -868,7 +785,38 @@ export function buildDeskStation(renderer, disposables) {
   let targetPose = { dx: 0.20, dy: 0.96, dz: 0.18, roll: -0.10, lift: 0.39 };
   let isDippingInWell = true;
 
-  function paintDiary(progress, nowMs, timeSec = 0, force = false) {
+  // A soft, slightly slanted edge advances continuously even through
+  // loops whose nib starts on the right or retraces an earlier stroke.
+  function drawWetLetter(pctx, g, fraction) {
+    const feather = Math.min(5, g.w * .34);
+    const x = g.x + lerp(-feather, g.w + feather, fraction);
+    const y = g.y - g.h * .32;
+    const ink = pctx.createLinearGradient(x-feather, y, x+feather, y+feather*.32);
+    ink.addColorStop(0, '#090604');
+    ink.addColorStop(1, 'rgba(9,6,4,0)');
+    pctx.fillStyle = ink;
+    pctx.globalAlpha = smoothstep(0, .13, fraction);
+    pctx.fillText(g.ch, g.x, g.y);
+    pctx.globalAlpha = 1;
+  }
+
+  function invalidate(x, y, w, h) {
+    for (const tile of tiles) {
+      if (tile.x < x + w && tile.y < y + h && tile.x + tile.width > x && tile.y + tile.height > y) {
+        tile.dirty = true;
+      }
+    }
+  }
+
+  function invalidateGlyph(g) {
+    if (g) invalidate(g.x - g.h, g.y - 1.3 * g.h, g.w + 2 * g.h, 2 * g.h);
+  }
+
+  function invalidateSeal() {
+    invalidate(sealX - 70, sealY - 70, 140, 140);
+  }
+
+  function paintDiary(progress, timeSec = 0) {
     if (baseDirty) rebuildPaperAndInk();
     const p = clamp(progress, 0, 1);
     const u = p * totalTimelineUnits;
@@ -897,10 +845,26 @@ export function buildDeskStation(renderer, disposables) {
         activeStroke = sampleGlyphStroke(activeSeg.g.strokeRec, segT);
         tipPxX = activeStroke.x;
         tipPxY = activeStroke.y;
-        const tY = clamp(activeStroke.tangentY || 0, -0.5, 0.5);
+        // At high scroll speeds individual loops can be shorter than a
+        // frame. Follow the writing line then, restoring detail on slow strokes.
+        const g = activeSeg.g;
+        const glide = smoothstep(4, 32, strokeSpeed / activeSeg.dur);
+        const join = segT < .5 ? activeSeg.entry : activeSeg.exit;
+        if (join) {
+          const blend = 1 - smoothstep(0, .18, Math.min(segT, 1-segT));
+          tipPxX = lerp(tipPxX, join.x, blend);
+          tipPxY = lerp(tipPxY, join.y, blend);
+        }
+        if (glide > 0) {
+          const start = activeSeg.entry ?? sampleGlyphStroke(g.strokeRec, 0);
+          const end = activeSeg.exit ?? sampleGlyphStroke(g.strokeRec, 1);
+          tipPxX = lerp(tipPxX, lerp(start.x, end.x, segT), glide);
+          tipPxY = lerp(tipPxY, lerp(start.y, end.y, segT), glide);
+        }
+        const tY = clamp(activeStroke.tangentY || 0, -0.5, 0.5) * (1-glide);
         const reach = clamp(tipPxX / PW, 0, 1);
         const breath = Math.sin(timeSec * 3.4) * 0.012;
-        tLift = activeStroke.lift * 0.24;
+        tLift = activeStroke.lift * .24 * (1-glide);
         tDX = 0.50 + reach * 0.14 - tY * 0.075 + breath;
         tDY = 0.66 - reach * 0.06 + tLift * 0.45;
         tDZ = 0.48 + reach * 0.06 - tY * 0.10;
@@ -965,249 +929,203 @@ export function buildDeskStation(renderer, disposables) {
     targetPose.roll = tRoll;
     targetPose.lift = tLift;
 
-    // Full 60fps ink flow synchronized 1:1 with the pen nib (pre-baked bleed sprite makes redraw <1.2ms!)
-    const bucket = Math.round(u * 4);
-    if (!force && bucket === lastBucket) return;
-    if (!force && p > 0.002 && p < 0.998 && nowMs - lastUploadMs < 14) return;
-
-    lastBucket = bucket;
-    lastUploadMs = nowMs;
-
-    // 1. Instant static aged paper blit
-    pctx.drawImage(baseCv, 0, 0);
-
-    // Build exact set of currently airborne Black Emperor glyph indices (skips ONLY the exact lifted letter!)
-    const liftedSet = activeEscapers.length > 0 ? new Set() : null;
-    if (liftedSet) {
-      for (const e of activeEscapers) {
-        if (e.airborne) liftedSet.add(e.glyphIdx);
-      }
+    // Redraw at display cadence while moving. Ignore subpixel scroll
+    // settling but always commit the exact blank and complete pages.
+    const settled = u === lastPaintedUnit || (p > 0 && p < 1 && Math.abs(u - lastPaintedUnit) < .002);
+    if (settled && !tiles.some(tile => tile.dirty)) return;
+    const previous = lastPaintedUnit;
+    lastPaintedUnit = u;
+    // Include the wet stroke, drying ink and both ends of a reverse scrub.
+    const lo = Math.min(previous, u), hi = Math.max(previous, u);
+    for (const seg of segments) {
+      if (seg.t0 > hi) break;
+      if (!seg.g || seg.t1 + 14 < lo) continue;
+      invalidateGlyph(seg.g);
     }
-
-    // 2. Per-glyph directional stroke calligraphy reveal + fast pre-baked capillary ink bleed!
-    pctx.textAlign = 'left';
-    pctx.textBaseline = 'alphabetic';
-    let curFont = '';
-    for (let i = 0; i < glyphList.length; i++) {
-      const g = glyphList[i];
-      if (g.isSpace || u <= g.t0) continue;
-      if (liftedSet && liftedSet.has(i)) continue;
-
-      const isActive = activeSeg && activeSeg.type === 'glyph' && activeSeg.glyphIdx === i && u < g.t1;
-      const ageUnits = Math.max(0, u - g.t1);
-
-      // Authentic capillary ink bleed halo blooming organically as wet ink soaks into cotton fibers!
-      if (g.bleed && !isActive && ageUnits > 0.35) {
-        const dryGrow = smoothstep(0.35, 14.0, ageUnits);
-        if (dryGrow > 0.02) {
-          pctx.save();
-          pctx.translate(g.x + g.w * 0.5 + g.bleed.ox, g.y + g.bleed.oy);
-          pctx.rotate(g.bleed.rot);
-          const rx = Math.max(4, g.bleed.rx * (0.42 + 0.58 * dryGrow));
-          const ry = Math.max(3, g.bleed.ry * (0.42 + 0.58 * dryGrow));
-          pctx.globalAlpha = g.bleed.alpha * dryGrow;
-          pctx.drawImage(bleedSprite, -rx, -ry, rx * 2, ry * 2);
-          pctx.restore();
-        }
-      }
-
-      if (curFont !== g.fontSpec) {
-        pctx.font = g.fontSpec;
-        curFont = g.fontSpec;
-      }
-
-      if (isActive) {
-        // True progressive directional clip following the moving gold nib tip!
-        const rev = activeStroke ? clamp(activeStroke.revealFrac, 0.04, 1.0) : clamp((u - g.t0) / Math.max(0.01, g.t1 - g.t0), 0.04, 1.0);
-        pctx.save();
-        pctx.beginPath();
-        pctx.rect(g.x - 6, g.y - g.h * 1.25, (g.w + 12) * rev, g.h * 1.75);
-        pctx.clip();
-        pctx.fillStyle = '#090604';
-        pctx.globalAlpha = 1;
-        pctx.fillText(g.ch, g.x, g.y);
-        pctx.restore();
-      } else {
-        // Freshly laid strokes gleam darker wet iron-gall (#0B0805) and dry into warm antique ink (#221810)!
-        const isWet = ageUnits < 11.0 && p < 0.995;
-        pctx.fillStyle = isWet ? '#0b0805' : '#221810';
-        pctx.globalAlpha = 1;
-        pctx.fillText(g.ch, g.x, g.y);
-      }
-    }
-    pctx.globalAlpha = 1;
-
-    // 2.6 Cold sapphire Black Emperor corruption wash across the parchment (matches Classic .lantern-cold-wash!)
-    if (corruptionLevel > 0.03) {
-      pctx.save();
-      pctx.globalCompositeOperation = 'multiply';
-      pctx.globalAlpha = clamp(corruptionLevel * 0.85, 0, 0.88);
-      const cw1 = pctx.createRadialGradient(PW * 0.84, PH * 0.84, 18, PW * 0.84, PH * 0.84, PW * 0.42);
-      cw1.addColorStop(0, 'rgba(24, 46, 120, 0.56)');
-      cw1.addColorStop(0.55, 'rgba(14, 24, 62, 0.28)');
-      cw1.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      pctx.fillStyle = cw1;
-      pctx.fillRect(0, 0, PW, PH);
-      const cw2 = pctx.createRadialGradient(PW * 0.04, PH * 0.12, 16, PW * 0.06, PH * 0.14, PW * 0.36);
-      cw2.addColorStop(0, 'rgba(34, 86, 218, 0.52)');
-      cw2.addColorStop(0.55, 'rgba(14, 24, 60, 0.24)');
-      cw2.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      pctx.fillStyle = cw2;
-      pctx.fillRect(0, 0, PW, PH);
-      pctx.restore();
-    }
-
-    // 3. Smooth margin notes fading in beside the main text
-    DIARY_MARGIN_NOTES.forEach((note, idx) => {
-      const alpha = smoothstep(note.start, note.end, p);
-      if (alpha < 0.03) return;
-      pctx.save();
-      pctx.translate(1124, 206 + idx * 188);
-      pctx.rotate(note.alt ? 0.022 : -0.024);
-      pctx.globalAlpha = 0.96 * alpha;
-      pctx.font = `italic 600 31px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
-      pctx.fillStyle = '#3b2919';
-      const noteLines = wrapText(pctx, note.text, 344);
-      noteLines.forEach((ml, i) => pctx.fillText(ml, 0, i * 38));
-      const ulY = noteLines.length * 38 + 4;
-      pctx.strokeStyle = 'rgba(123, 38, 30, 0.72)';
-      pctx.lineWidth = 2.4;
-      pctx.beginPath(); pctx.moveTo(0, ulY); pctx.quadraticCurveTo(148, ulY + 6, 296 * alpha, ulY - 2); pctx.stroke();
-      pctx.restore();
+    const from = lo / totalTimelineUnits, to = hi / totalTimelineUnits;
+    if (from < .16 && to > .04) invalidateSeal();
+    DIARY_MARGIN_NOTES.forEach((note, i) => {
+      if (from < note.end && to > note.start) invalidate(1096, 156 + 188*i, 440, 192);
     });
+    const liftedSet = activeEscapers.length ? new Set() : null;
+    for (const e of activeEscapers) if (e.airborne) liftedSet.add(e.glyphIdx);
+    for (const tile of tiles) {
+      if (!tile.dirty && previous >= 0) continue;
+      drawRegion(tile.ctx, tile.x, tile.y, tile.width, tile.height);
+      tile.material.map.needsUpdate = true;
+      tile.dirty = false;
+    }
 
-    // 4. Per-glyph directional signature stroke reveal cleanly below the last measured line!
-    if (sigGlyphs.length > 0 && u > sigGlyphs[0].t0) {
-      pctx.font = sigGlyphs[0].fontSpec;
-      for (let i = 0; i < sigGlyphs.length; i++) {
-        const sg = sigGlyphs[i];
-        if (sg.isSpace || u <= sg.t0) continue;
-        const isActiveS = activeSeg && activeSeg.type === 'sigGlyph' && activeSeg.sigIdx === i && u < sg.t1;
-        const ageS = Math.max(0, u - sg.t1);
+    function drawRegion(pctx, x, y, width, height) {
+      // 1. Instant static aged paper blit
+      pctx.drawImage(baseCv, x, y, width, height, x, y, width, height);
 
-        if (sg.bleed && !isActiveS && ageS > 0.4) {
-          const dg = smoothstep(0.4, 10.0, ageS);
-          pctx.save();
-          pctx.translate(sg.x + sg.w * 0.5, sg.y + sg.bleed.oy);
-          pctx.globalAlpha = sg.bleed.alpha * dg;
-          pctx.drawImage(bleedSprite, -sg.bleed.rx, -sg.bleed.ry, sg.bleed.rx * 2, sg.bleed.ry * 2);
-          pctx.restore();
+      // 2. Per-glyph directional stroke calligraphy reveal + fast pre-baked capillary ink bleed!
+      pctx.textAlign = 'left';
+      pctx.textBaseline = 'alphabetic';
+      let curFont = '';
+      for (let i = 0; i < glyphList.length; i++) {
+        const g = glyphList[i];
+        if (g.t0 > u) break;
+        if (g.isSpace || u <= g.t0 || g.y+g.h < y || g.y-1.3*g.h > y+height ||
+            g.x+g.w+g.h < x || g.x-g.h > x+width) continue;
+        if (liftedSet && liftedSet.has(i)) continue;
+
+        const isActive = activeSeg && activeSeg.type === 'glyph' && activeSeg.glyphIdx === i && u < g.t1;
+        const ageUnits = Math.max(0, u - g.t1);
+
+        // Authentic capillary ink bleed halo blooming organically as wet ink soaks into cotton fibers!
+        if (g.bleed && !isActive && ageUnits > 0.35) {
+          const dryGrow = smoothstep(0.35, 14.0, ageUnits);
+          if (dryGrow > 0.02) {
+            pctx.save();
+            pctx.translate(g.x + g.w * 0.5 + g.bleed.ox, g.y + g.bleed.oy);
+            pctx.rotate(g.bleed.rot);
+            const rx = Math.max(4, g.bleed.rx * (0.42 + 0.58 * dryGrow));
+            const ry = Math.max(3, g.bleed.ry * (0.42 + 0.58 * dryGrow));
+            pctx.globalAlpha = g.bleed.alpha * dryGrow;
+            pctx.drawImage(bleedSprite, -rx, -ry, rx * 2, ry * 2);
+            pctx.restore();
+          }
         }
 
-        if (isActiveS) {
-          const rev = activeStroke ? clamp(activeStroke.revealFrac, 0.04, 1.0) : clamp((u - sg.t0) / Math.max(0.01, sg.t1 - sg.t0), 0.04, 1.0);
-          pctx.save();
-          pctx.beginPath();
-          pctx.rect(sg.x - 8, sg.y - sg.h * 1.25, (sg.w + 16) * rev, sg.h * 1.75);
-          pctx.clip();
-          pctx.fillStyle = '#090604';
-          pctx.globalAlpha = 1;
-          pctx.fillText(sg.ch, sg.x, sg.y);
-          pctx.restore();
+        if (curFont !== g.fontSpec) {
+          pctx.font = g.fontSpec;
+          curFont = g.fontSpec;
+        }
+
+        if (isActive) {
+          drawWetLetter(pctx, g, (u - g.t0) / (g.t1 - g.t0));
         } else {
-          pctx.fillStyle = (ageS < 8.0 && p < 0.995) ? '#0b0805' : '#181009';
+          // Freshly laid strokes gleam darker wet iron-gall (#0B0805) and dry into warm antique ink (#221810)!
+          const isWet = ageUnits < 11.0 && p < 0.995;
+          pctx.fillStyle = isWet ? '#0b0805' : '#221810';
           pctx.globalAlpha = 1;
-          pctx.fillText(sg.ch, sg.x, sg.y);
+          pctx.fillText(g.ch, g.x, g.y);
         }
       }
       pctx.globalAlpha = 1;
-    }
 
-    // 4.5 Silent Click-Only Black Emperor Emblem in the lower-right margin (revealed at p > 0.70!)
-    const empAlpha = smoothstep(0.70, 0.96, p);
-    if (empAlpha > 0.02) {
-      pctx.save();
-      pctx.translate(1280, 808);
-      pctx.scale(0.56, 0.56);
-      pctx.translate(-100, -105);
-      pctx.globalAlpha = (emperorHover || corruptionLevel > 0.15 ? 0.88 : 0.42) * empAlpha;
-      pctx.fillStyle = corruptionLevel > 0.2 ? '#16284c' : '#261a11';
-      const paths = [
-        'M100 10 L108 26 L100 42 L92 26 Z',
-        'M90 30 L72 19 L76 34 L66 36 L78 46 L74 52 L88 47 L93 40 Z',
-        'M110 30 L128 19 L124 34 L134 36 L122 46 L126 52 L112 47 L107 40 Z',
-        'M100 45 L103 53 L111 56 L103 59 L100 67 L97 59 L89 56 L97 53 Z',
-        'M74 82 C62 66, 52 46, 48 26 C57 42, 66 56, 72 64 L76 54 C79 65, 81 74, 83 80 Z',
-        'M126 82 C138 66, 148 46, 152 26 C143 42, 134 56, 128 64 L124 54 C121 65, 119 74, 117 80 Z',
-        'M68 92 C48 82, 30 70, 14 54 C20 74, 28 92, 42 104 L30 104 C40 116, 50 124, 62 128 L52 132 C60 136, 67 136, 74 134 C65 120, 64 106, 68 92 Z',
-        'M132 92 C152 82, 170 70, 186 54 C180 74, 172 92, 158 104 L170 104 C160 116, 150 124, 138 128 L148 132 C140 136, 133 136, 126 134 C135 120, 136 106, 132 92 Z',
-        'M100 69 C78 69, 62 85, 62 106 C62 123, 72 136, 86 141 C77 132, 74 118, 78 104 C82 90, 95 82, 108 84 C122 86, 130 98, 127 112 C125 122, 118 130, 108 134 C126 132, 138 119, 138 104 C138 84, 122 69, 100 69 Z',
-        'M104 92 C94 92, 86 100, 88 111 C90 121, 101 127, 112 123 C119 120, 122 113, 120 106 C117 114, 110 117, 103 115 C97 113, 95 106, 98 101 C100 97, 105 96, 109 98 C108 94, 106 92, 104 92 Z',
-        'M69 138 L52 174 L74 162 L85 186 L92 150 C83 148, 75 144, 69 138 Z',
-        'M131 138 L148 174 L126 162 L104 198 L108 150 C117 148, 125 144, 131 138 Z',
-      ];
-      paths.forEach((d) => pctx.fill(new Path2D(d)));
-      pctx.restore();
-    }
+      // 3. Smooth margin notes fading in beside the main text
+      DIARY_MARGIN_NOTES.forEach((note, idx) => {
+        const alpha = smoothstep(note.start, note.end, p);
+        if (alpha < 0.03 || x+width < 1096) return;
+        pctx.save();
+        pctx.translate(1124, 206 + idx * 188);
+        pctx.rotate(note.alt ? 0.022 : -0.024);
+        pctx.globalAlpha = 0.96 * alpha;
+        pctx.font = marginFont;
+        pctx.fillStyle = '#3b2919';
+        const noteLines = marginLines[idx];
+        noteLines.forEach((ml, i) => pctx.fillText(ml, 0, i * 38));
+        const ulY = noteLines.length * 38 + 4;
+        pctx.strokeStyle = 'rgba(123, 38, 30, 0.72)';
+        pctx.lineWidth = 2.4;
+        pctx.beginPath(); pctx.moveTo(0, ulY); pctx.quadraticCurveTo(148, ulY + 6, 296 * alpha, ulY - 2); pctx.stroke();
+        pctx.restore();
+      });
 
-    // 5. Subtle glossy wet iron-gall ink meniscus bead directly beneath the moving nib tip!
-    if (isWriting && tLift < 0.08) {
-      pctx.fillStyle = 'rgba(10, 7, 4, 0.42)';
-      pctx.beginPath();
-      pctx.arc(tipPxX, tipPxY + 2, 2.6, 0, Math.PI * 2);
-      pctx.fill();
-    }
+      // 4. Per-glyph directional signature stroke reveal cleanly below the last measured line!
+      if (sigGlyphs.length > 0 && u > sigGlyphs[0].t0) {
+        pctx.font = sigGlyphs[0].fontSpec;
+        for (let i = 0; i < sigGlyphs.length; i++) {
+          const sg = sigGlyphs[i];
+          if (sg.isSpace || u <= sg.t0) continue;
+          const isActiveS = activeSeg && activeSeg.type === 'sigGlyph' && activeSeg.sigIdx === i && u < sg.t1;
+          const ageS = Math.max(0, u - sg.t1);
 
-    paperTex.needsUpdate = true;
+          if (sg.bleed && !isActiveS && ageS > 0.4) {
+            const dg = smoothstep(0.4, 10.0, ageS);
+            pctx.save();
+            pctx.translate(sg.x + sg.w * 0.5, sg.y + sg.bleed.oy);
+            pctx.globalAlpha = sg.bleed.alpha * dg;
+            pctx.drawImage(bleedSprite, -sg.bleed.rx, -sg.bleed.ry, sg.bleed.rx * 2, sg.bleed.ry * 2);
+            pctx.restore();
+          }
+
+          if (isActiveS) {
+            drawWetLetter(pctx, sg, (u - sg.t0) / (sg.t1 - sg.t0));
+          } else {
+            pctx.fillStyle = (ageS < 8.0 && p < 0.995) ? '#0b0805' : '#181009';
+            pctx.globalAlpha = 1;
+            pctx.fillText(sg.ch, sg.x, sg.y);
+          }
+        }
+        pctx.globalAlpha = 1;
+      }
+
+      const empAlpha = sealOpacity(p);
+      if (empAlpha > 0.02 && x+width >= sealX-70 && y+height >= sealY-70) {
+        pctx.save();
+        pctx.translate(sealX, sealY);
+        pctx.scale(0.56, 0.56);
+        pctx.translate(-100, -105);
+        pctx.globalAlpha = (emperorHover || corruptionLevel > 0.15 ? 0.88 : 0.42) * empAlpha;
+        pctx.fillStyle = corruptionLevel > 0.2 ? '#16284c' : '#261a11';
+        emperorPaths.forEach(path => pctx.fill(path));
+        pctx.restore();
+      }
+
+      // 5. Subtle glossy wet iron-gall ink meniscus bead directly beneath the moving nib tip!
+      if (isWriting && tLift < 0.08) {
+        pctx.fillStyle = 'rgba(10, 7, 4, 0.42)';
+        pctx.beginPath();
+        pctx.arc(tipPxX, tipPxY + 2, 2.6, 0, Math.PI * 2);
+        pctx.fill();
+      }
+    }
   }
 
-  function update(timeSec, dt, diaryProg, nowMs) {
+  function update(timeSec, dt, diaryProg) {
+    const speed = Math.abs(diaryProg - lastDiaryProg) * totalTimelineUnits / dt;
+    strokeSpeed = lerp(strokeSpeed, Math.min(speed, 120), 1 - Math.exp(-dt * 22));
     lastDiaryProg = diaryProg;
-    paintDiary(diaryProg, nowMs, timeSec);
+
 
     // Smooth Black Emperor sapphire corruption transition on hover or click distortion!
     const distortActive = timeSec < emperorDistortEnd;
     const targetCorr = (emperorHover || distortActive) ? 1.0 : 0.0;
+    const previousLevel = corruptionLevel;
     const corrSpeed = targetCorr > corruptionLevel ? 8.5 : 2.8;
     corruptionLevel += (targetCorr - corruptionLevel) * (1 - Math.exp(-dt * corrSpeed));
+    wash.value = corruptionLevel;
+    if ((previousLevel > .15) !== (corruptionLevel > .15) ||
+        (previousLevel > .20) !== (corruptionLevel > .20)) invalidateSeal();
     lantern.flameUniforms.uCorruption.value = corruptionLevel;
 
     if (activeEscapers.length > 0) {
       let anyAlive = false;
-      let airborneChanged = false;
       for (const e of activeEscapers) {
         const elapsed = timeSec - e.startSec;
         if (elapsed < 0) {
           anyAlive = true;
-          e.group.visible = false;
-          e.shadowMat.opacity = 0;
+          flyingInk.hide(e.slot);
           continue;
         }
         const u = clamp(elapsed / e.dur, 0, 1);
         const nowAir = u > 0.03 && u < 0.96;
         if (nowAir !== e.airborne) {
           e.airborne = nowAir;
-          airborneChanged = true;
+          invalidateGlyph(glyphList[e.glyphIdx]);
         }
         if (u < 1) {
           anyAlive = true;
-          e.group.visible = true;
+
           const env = Math.pow(Math.sin(u * Math.PI), 1.32);
           const swirlX = Math.sin(u * Math.PI * 2 + e.phase) * 0.14 * env;
           const swirlZ = Math.cos(u * Math.PI * 2 + e.phase) * 0.11 * env;
           const curX = e.bx + e.dx * env + swirlX;
           const curZ = e.bz + e.dz * env + swirlZ;
-          e.group.position.set(curX, 0.055 + e.peakY * env, curZ);
-          e.group.rotation.set(e.rotX * env, e.rotY * env, e.rotZ * env);
-          e.mat.opacity = 0.98;
-          e.shadow.position.set(curX + 0.06 * env, 0.0465, curZ + 0.08 * env);
-          e.shadow.scale.setScalar(e.planeSize * (0.55 + env * 0.65));
-          e.shadowMat.opacity = clamp(0.46 * (1 - env * 0.48) * Math.min(1, env * 5), 0, 0.45);
+          const alpha = clamp(.46 * (1 - env * .48) * Math.min(1, env * 5), 0, .45);
+          flyingInk.place(e.slot, e, curX, curZ, env, alpha);
         } else {
-          e.group.visible = false;
-          e.shadowMat.opacity = 0;
+          flyingInk.hide(e.slot);
         }
       }
-      if (airborneChanged || corruptionLevel > 0.04) {
-        lastBucket = -1;
-      }
-      if (!anyAlive) {
-        clearEscapingLetters();
-        lastBucket = -1;
-      }
-    } else if (corruptionLevel > 0.03) {
-      lastBucket = -1;
+      flyingInk.flush();
+      if (!anyAlive) clearEscapingLetters();
     }
+    paintDiary(diaryProg, timeSec);
 
     // Classic-grade intermittent draft flicker + warm/corrupt lantern glow + rising internal sparks!
     const flk = sampleFlameFlicker(timeSec, corruptionLevel);
@@ -1302,32 +1220,34 @@ export function buildDeskStation(renderer, disposables) {
     penShadowMat.opacity = isDippingInWell ? 0 : lerp(0.76, 0.28, liftSoft) * flkShadow;
   }
 
-  rebuildPaperAndInk();
-  // Start 100% blank with pen poised in the cut-glass inkwell (zero premature text before pen arrives!)
-  paintDiary(0, 0, 0, true);
-  penPivot.position.set(nibWorldX, 0.048 + targetPose.lift, nibWorldZ);
-
   return {
     root,
     update,
+    // Fonts and the paper image may arrive after the first draw. Refresh
+    // while still behind the card so the flight never has to lay out text.
+    preparePaper() {
+      if (!baseDirty) return;
+      paintDiary(lastDiaryProg);
+      for (const tile of tiles) renderer.initTexture(tile.material.map);
+    },
     getHitTargets: () => [paperMesh],
-    isEmperorUV: (u, v) => lastDiaryProg > 0.72 && u >= 0.76 && u <= 0.91 && v >= 0.72 && v <= 0.94,
+    isEmperorUV: (u, v) => sealReady() && Math.abs(u * PW - sealX) <= 90 && Math.abs(v * PH - sealY) <= 90,
     setEmperorHover: (flag) => {
       if (emperorHover !== flag) {
         emperorHover = flag;
-        lastBucket = -1;
+        invalidateSeal();
       }
     },
     triggerBlackEmperor: (nowSec) => {
-      if (lastDiaryProg <= 0.72) return false;
+      if (!sealReady()) return false;
       emperorDistortEnd = nowSec + 3.1;
-      lastBucket = -1;
+      invalidateSeal();
       spawnEscapingLetters(nowSec);
       return true;
     },
     getCorruption: () => corruptionLevel,
     getLanternFlicker: () => flickerState.level,
-    forceRedraw: () => { lastBucket = -1; lastUploadMs = 0; },
+    forceRedraw: () => { lastPaintedUnit = -1; strokeSpeed = 0; },
   };
 }
 
@@ -1432,8 +1352,6 @@ export function buildQuarryStation(renderer, disposables) {
     );
   }
 
-  buildFromSource(createFallbackStoneCanvas(true), false);
-
   // Zero-light wet cobblestone specular flash & base dust puffs synced to Tyrant lightning strikes!
   const cobbleFlashCv = makeCanvas(256, 128);
   {
@@ -1500,6 +1418,9 @@ export function buildQuarryStation(renderer, disposables) {
 
   return {
     root, tiltGroup, turnGroup,
+    ensureVisibleArt() {
+      if (!hitMesh) buildFromSource(createFallbackStoneCanvas(true), false);
+    },
     getHitTargets: () => (hitMesh ? [hitMesh] : []),
     getHitZones: () => currentHitZones,
     setActiveTool: (id, tyrantHovered = false) => { if (paintEmissiveFn) paintEmissiveFn(id, tyrantHovered); },
@@ -1557,7 +1478,10 @@ export function buildQuarryStation(renderer, disposables) {
         );
       }
     },
-    loadArt: async () => { const res = await loadFirstImage(['/assets/slate-stele-pale.webp']); if (res?.img) buildFromSource(res.img, true); },
+    async loadArt(signal) {
+      const res = await loadFirstImage(['/assets/slate-stele-pale.webp']);
+      if (!signal.aborted && res?.img) buildFromSource(res.img, true);
+    },
   };
 }
 
@@ -1572,12 +1496,14 @@ export function buildArchiveStation(renderer, disposables) {
   tiltGroup.add(turnGroup);
   root.add(tiltGroup);
 
-  let ornateSrc = null, plainSrc = createFallbackLeatherCanvas(), paperSrc = createFallbackPaperCanvas();
+  let ornateSrc = null, plainSrc = null, paperSrc = null;
   let coverEls = PROJECT_ARTIFACTS.map(() => null);
   let grabbableMeshes = [], fileEntries = [];
   const FW = 6.2, FH = 3.55, POCKET_H = 1.94, POCKET_W = FW + 0.08, BACK_Z = -0.44, POCKET_Z = 0.36;
 
   function buildFolio() {
+    plainSrc ??= createFallbackLeatherCanvas();
+    paperSrc ??= createFallbackPaperCanvas();
     while (turnGroup.children.length > 0) turnGroup.remove(turnGroup.children[0]);
     grabbableMeshes = []; fileEntries = [];
 
@@ -2029,8 +1955,6 @@ export function buildArchiveStation(renderer, disposables) {
     );
   }
 
-  buildFolio();
-
   // Zero-cost soft contact shadow grounded on the mahogany Archive table (top y = -2.37)
   const tableShadowCv = makeCanvas(256, 128);
   {
@@ -2053,6 +1977,9 @@ export function buildArchiveStation(renderer, disposables) {
 
   return {
     root, tiltGroup, turnGroup,
+    ensureVisibleArt() {
+      if (!fileEntries.length) buildFolio();
+    },
     getHitTargets: () => grabbableMeshes,
     update: (dt, hoveredIdx, yawAngle = 0) => {
       const k = 1 - Math.exp(-dt * 9.5);
@@ -2063,7 +1990,8 @@ export function buildArchiveStation(renderer, disposables) {
       for (let i = 0; i < fileEntries.length; i++) {
         const f = fileEntries[i];
         const isHov = hoveredIdx === i;
-        const targetLift = isHov ? 0.56 : 0.0;
+        // Keep the raised file tab below the fixed chapter navigation.
+        const targetLift = isHov ? clamp(.56 - Math.max(0, 920 - innerHeight) * .00066, .29, .56) : 0;
         const targetRot = isHov ? f.spec.hoverRotZ : f.spec.rotZ;
         // Safe Z stratum (+0.022) keeps File 0 cleanly behind the front pocket (0.296 < 0.312)
         const targetShiftZ = isHov ? 0.022 : 0.0;
@@ -2117,13 +2045,14 @@ export function buildArchiveStation(renderer, disposables) {
         turnGroup.userData.syncFolioShadows();
       }
     },
-    loadArt: async () => {
+    async loadArt(signal) {
       const [orn, pln, ppr, ...covs] = await Promise.all([
         loadFirstImage(['/assets/folder-ornate-leather.webp']),
         loadFirstImage(['/assets/folder-leather.webp']),
         loadFirstImage(['/assets/archival-paper.webp']),
         ...PROJECT_ARTIFACTS.map((a) => loadFirstImage([a.media.coverImage || a.media.image])),
       ]);
+      if (signal.aborted) return;
       if (orn?.img) ornateSrc = orn.img;
       if (pln?.img) plainSrc = pln.img;
       if (ppr?.img) paperSrc = ppr.img;
@@ -2273,7 +2202,6 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
     frameMesh.position.z = 0.018; frameMesh.userData.station = 'parlor'; turnGroup.add(frameMesh);
     disposables.push(fGeo, frameMesh.material, pbr.map, pbr.normalMap);
   }
-  mountFrame(createFallbackMirrorFrameCanvas());
 
   const { group: monocle3D, backWrapHinge } = createTrue3DMonocle();
   monocle3D.visible = false; turnGroup.add(monocle3D);
@@ -2285,6 +2213,9 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
 
   return {
     root, tiltGroup, turnGroup, textAnchor, glassEngine, monocle3D, backWrapHinge, mushrooms3D,
+    ensureVisibleArt() {
+      if (!frameMesh) mountFrame(createFallbackMirrorFrameCanvas());
+    },
     getHitTargets: () => (frameMesh ? [glassMesh, frameMesh, backPlate, backBezel] : [glassMesh, backPlate, backBezel]),
     updateLighting: (t, cursorNx, cursorNy, mirrorYaw) => {
       const flick = 0.84 + Math.sin(t * 7.8) * 0.10 + Math.sin(t * 15.6 + 1.1) * 0.06;
@@ -2294,12 +2225,12 @@ export function buildParlorStation(renderer, disposables, reduceMotion) {
       bevelUniforms.uFlicker.value = flick;
       bevelUniforms.uLightAng.value = -2.25 + (cursorNx - 0.5) * 1.15 - (cursorNy - 0.5) * 0.55 + Math.sin(mirrorYaw) * 0.9;
     },
-    loadArt: async () => {
+    async loadArt(signal) {
       const [res] = await Promise.all([
         loadFirstImage(['/assets/mirror-frame.webp']),
         mushrooms3D.loadTextures(),
       ]);
-      if (res?.img) mountFrame(res.img);
+      if (!signal.aborted && res?.img) mountFrame(res.img);
     },
   };
 }

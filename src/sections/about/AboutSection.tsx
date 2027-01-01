@@ -19,7 +19,7 @@ export function AboutSection() {
     <div ref={rootRef}>
       <header className="section-prelude">
         <div>
-          <div className="story-chapter-kicker">Chapter I · The Study</div>
+          <div className="story-chapter-kicker">Chapter I</div>
           <p className="story-bridge-line">Below the fog, a desk still warm.</p>
           <h2>About Me</h2>
           <p className="about-sub-caption">{PROFILE.headline}</p>

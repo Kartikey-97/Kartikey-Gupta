@@ -1,77 +1,6 @@
-import { clamp, lerp, smoothstep, makeCanvas, createRNG } from '@/engine/shared/canvas-utils';
+import { clamp, lerp, smoothstep, createRNG } from '@/engine/shared/canvas-utils';
+import { getFogSprites } from './fog-sprites';
 import { sdBox } from './tarot-pbr';
-
-/* =========================================================================
-   REALISTIC VOLUMETRIC FBM BILLOWING FOG (CURLING WISPS + BACKLIT SCATTER)
-   Pre-bakes 4 irregular fractal cloud bank sprites once at startup so
-   every frame is pure GPU-friendly drawImage() blits — silky 60fps & zero
-   circular polka-dot halos.
-   ========================================================================= */
-function makeNoise2D(seed) {
-  const rng = createRNG(seed);
-  const perm = new Uint8Array(512);
-  for (let i = 0; i < 256; i++) perm[i] = i;
-  for (let i = 255; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const tmp = perm[i]; perm[i] = perm[j]; perm[j] = tmp;
-  }
-  for (let i = 0; i < 256; i++) perm[i + 256] = perm[i];
-
-  const hash = (ix, iy) => perm[(perm[ix & 255] + (iy & 255)) & 255] / 255;
-  const val = (x, y) => {
-    const ix = Math.floor(x), iy = Math.floor(y);
-    const fx = x - ix, fy = y - iy;
-    const ux = fx * fx * (3 - 2 * fx);
-    const uy = fy * fy * (3 - 2 * fy);
-    const a = hash(ix, iy), b = hash(ix + 1, iy);
-    const c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
-    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-  };
-  return (x, y) =>
-    val(x, y) * 0.52 +
-    val(x * 2.03 + 17.1, y * 2.03 + 9.4) * 0.27 +
-    val(x * 4.11 + 4.7, y * 4.11 + 21.3) * 0.14 +
-    val(x * 8.23 + 31.2, y * 8.23 + 6.8) * 0.07;
-}
-
-function makeBillowSprite(seed, rBase, gBase, bBase, size = 192) {
-  const sp = makeCanvas(size, size);
-  const sc = sp.getContext('2d');
-  const img = sc.createImageData(size, size);
-  const d = img.data;
-  const fbm = makeNoise2D(seed);
-  const fbmWarp = makeNoise2D(seed + 137);
-
-  for (let y = 0; y < size; y++) {
-    const ny = (y / (size - 1)) * 2 - 1;
-    for (let x = 0; x < size; x++) {
-      const nx = (x / (size - 1)) * 2 - 1;
-      // Soft slightly elongated billowing bank silhouette
-      const dist = Math.hypot(nx * 0.92, ny * 1.18);
-      if (dist >= 1.0) continue;
-
-      const u = x / size, v = y / size;
-      // Domain-warped FBM yields curling, organic vapor tendrils!
-      const wx = fbmWarp(u * 2.6 + 1.4, v * 2.4 + 0.8) - 0.5;
-      const wy = fbmWarp(u * 2.5 + 5.2, v * 2.6 + 3.1) - 0.5;
-      const n = fbm(u * 3.4 + wx * 1.25, v * 3.2 + wy * 1.25);
-
-      const radial = Math.pow(clamp(1 - dist, 0, 1), 1.65);
-      const wispy = smoothstep(0.24, 0.86, n);
-      const density = clamp(radial * (0.28 + wispy * 1.08), 0, 1);
-
-      // Subtle top-lit volumetric rim shading inside each cloud bank
-      const shade = 0.78 + wispy * 0.28 - ny * 0.08;
-      const k = (y * size + x) * 4;
-      d[k]     = clamp(Math.round(rBase * shade), 0, 255);
-      d[k + 1] = clamp(Math.round(gBase * shade), 0, 255);
-      d[k + 2] = clamp(Math.round(bBase * shade), 0, 255);
-      d[k + 3] = clamp(Math.round(density * 255), 0, 255);
-    }
-  }
-  sc.putImageData(img, 0, 0);
-  return sp;
-}
 
 function createSpringPuffFog(canvas, reduceMotion) {
   const fc = canvas.getContext('2d');
@@ -81,12 +10,7 @@ function createSpringPuffFog(canvas, reduceMotion) {
   let wisps = [];
 
   // 4 distinct atmospheric vapor palettes: cool slate depth + neutral silver mist + warm backlit eclipse glow
-  const sprites = [
-    makeBillowSprite(101, 134, 146, 166), // Cool steel-blue astral mist
-    makeBillowSprite(211, 162, 164, 168), // Silver-gray rolling vapor
-    makeBillowSprite(337, 178, 164, 142), // Faint eclipse-gold backlit cloud
-    makeBillowSprite(463, 118, 128, 146), // Deep shadowed quarry fog bank
-  ];
+  const sprites = getFogSprites();
 
   let cardZone = { cx: 0.5, cy: 0.5, hw: 0.20, hh: 0.44 };
   let nameZone = { cx: 0.5, cy: 0.5, hw: 0.22, hh: 0.14 };

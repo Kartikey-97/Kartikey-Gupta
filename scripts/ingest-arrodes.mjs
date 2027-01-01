@@ -75,7 +75,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://project-manak-setu.vercel.app/',
     content:
-      'In ManakSetu, Kartikey developed an applicability-classification pipeline using Random Forest with 14 retrieval and text-matching features including grouped validation across requirement-standard pairs, paired with deterministic multi-signal reranking and evidence-tracked compliance checks over 1,017 indexed BIS standard vectors.',
+      'In ManakSetu, Kartikey developed an applicability-classification pipeline using Random Forest with 14 retrieval and text-matching features including grouped validation across requirement-standard pairs, paired with deterministic multi-signal reranking and evidence-tracked compliance checks over 1,017 indexed BIS standard vectors. The Random Forest scored 83.5% accuracy and 74.0% F1 on held-out synthetic requirement–standard pairs. Always predicting “not applicable” scored 66.7% accuracy. The dataset contained 2,000 pairs across 642 requirements, with each requirement kept in one split.',
   },
   {
     id: 'cybermesh-overview',
@@ -91,7 +91,7 @@ const CORPUS = [
     category: 'project',
     source_url: 'https://cyber-mesh.vercel.app/',
     content:
-      'CyberMesh adds +3.68 ms P99 proxy overhead versus direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests) and blocks token replay, forged tokens, SQL-injection payloads, reconnaissance, and lateral-movement attempts across 7 simulated attack scenarios.',
+      'Across 200 requests per path, CyberMesh added 3.68 ms at P99 compared with direct calls. In simulations, it blocked token replay, invalid tokens, lateral movement and rate-limit abuse. It flagged SQL injection and endpoint scans.',
   },
   {
     id: 'projects-summary',

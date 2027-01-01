@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, createRNG, loadFirstImage, makeCanvas } from '@/engine/shared/canvas-utils';
+import { buildStudyWindow } from './study-window';
 import { WORLD_ANCHORS } from './world-spline';
 import {
   cleanBasaltStoneTexture,
@@ -37,149 +38,6 @@ function createHalfDiscGeo(radius, thetaStart, depth) {
   }
   uv.needsUpdate = true;
   return geo;
-}
-
-/** Procedural translucent Victorian diamond-leaded rain-streaked glass pane texture */
-function createLeadedGlassTex(renderer) {
-  const W = 512, H = 768;
-  const cv = makeCanvas(W, H);
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
-
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, 'rgba(130, 155, 185, 0.20)');
-  g.addColorStop(0.5, 'rgba(72, 92, 118, 0.12)');
-  g.addColorStop(1, 'rgba(160, 145, 120, 0.18)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-
-  const rng = createRNG(411);
-  ctx.strokeStyle = 'rgba(210, 228, 250, 0.18)';
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 42; i++) {
-    const rx = rng() * W, ry = rng() * H, len = 24 + rng() * 58;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx - len * 0.12, ry + len);
-    ctx.stroke();
-  }
-
-  // Authentic diamond lead caming lattice
-  ctx.strokeStyle = 'rgba(24, 20, 16, 0.90)';
-  ctx.lineWidth = 4.2;
-  const stepX = 64, stepY = 96;
-  for (let x = -H; x <= W + H; x += stepX) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + H * (stepX / stepY), H); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x - H * (stepX / stepY), H); ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(175, 185, 200, 0.26)';
-  ctx.lineWidth = 1.1;
-  for (let x = -H; x <= W + H; x += stepX) {
-    ctx.beginPath(); ctx.moveTo(x + 1.5, 0); ctx.lineTo(x + 1.5 + H * (stepX / stepY), H); ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(0.38, 0.20);
-  tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-  return tex;
-}
-
-/**
- * Builds ONE sculpted pointed-Gothic-arch 3D mahogany & leaded-glass casement door leaf!
- * Matches the EXACT pointed Gothic arch curve of `study-window-arch.webp` (`doorW = 2.41m`,
- * vertical outer jamb `3.66m`, graceful Gothic arch curve rising to apex `5.55m` at the center seam!).
- * Local origin `(0, 0, 0)` is at the bottom-outer hinge pivot!
- */
-function buildGothicArchedCasement(isLeft, doorW, straightH, totalH, woodMat, ironMat, glassMat, disposables) {
-  const hingeGrp = new THREE.Group();
-  const dir = isLeft ? 1 : -1;
-  const frameT = 0.16;
-  const depth = 0.10;
-
-  // Outer pointed-arch silhouette (always CCW via canonical +X then mirrored cleanly!)
-  const makeArchPoints = (inset) => {
-    const x0 = inset;
-    const x1 = doorW - inset;
-    const y0 = inset;
-    const ySpring = straightH - inset * 0.2;
-    const yTop = totalH - inset * 1.15;
-    return { x0, x1, y0, ySpring, yTop };
-  };
-
-  const o = makeArchPoints(0);
-  const outer = new THREE.Shape();
-  outer.moveTo(o.x0, o.y0);
-  outer.lineTo(o.x1, o.y0);
-  outer.lineTo(o.x1, o.yTop);
-  outer.quadraticCurveTo(o.x0 + (o.x1 - o.x0) * 0.18, o.yTop - (o.yTop - o.ySpring) * 0.22, o.x0, o.ySpring);
-  outer.closePath();
-
-  const inn = makeArchPoints(frameT);
-  const hole = new THREE.Path();
-  hole.moveTo(inn.x0, inn.y0);
-  hole.lineTo(inn.x0, inn.ySpring);
-  hole.quadraticCurveTo(inn.x0 + (inn.x1 - inn.x0) * 0.18, inn.yTop - (inn.yTop - inn.ySpring) * 0.22, inn.x1, inn.yTop);
-  hole.lineTo(inn.x1, inn.y0);
-  hole.closePath();
-  outer.holes.push(hole);
-
-  const frameGeo = new THREE.ExtrudeGeometry(outer, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: 0.02,
-    bevelSize: 0.018,
-    bevelSegments: 2,
-    curveSegments: 20,
-  });
-  frameGeo.translate(0, 0, -depth * 0.5);
-  // Normalize UVs smoothly across the carved walnut wood grain!
-  {
-    const p = frameGeo.attributes.position, u = frameGeo.attributes.uv;
-    for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) * 0.35, p.getY(i) * 0.22);
-    u.needsUpdate = true;
-  }
-
-  // Exact pointed-arch glass pane filling the inner hole!
-  const paneShape = new THREE.Shape();
-  paneShape.moveTo(inn.x0 - 0.02, inn.y0 - 0.02);
-  paneShape.lineTo(inn.x1 + 0.02, inn.y0 - 0.02);
-  paneShape.lineTo(inn.x1 + 0.02, inn.yTop + 0.02);
-  paneShape.quadraticCurveTo(
-    inn.x0 + (inn.x1 - inn.x0) * 0.18,
-    inn.yTop - (inn.yTop - inn.ySpring) * 0.22,
-    inn.x0 - 0.02,
-    inn.ySpring
-  );
-  paneShape.closePath();
-  const paneGeo = new THREE.ShapeGeometry(paneShape, 20);
-
-  // Subtle carved inner wooden mullion & transom ribs matching classic Gothic lancets
-  const mullX = doorW * 0.52;
-  const mullTop = straightH + (totalH - straightH) * 0.72;
-  const mullGeo = new THREE.BoxGeometry(0.075, mullTop - frameT, depth * 0.85);
-  const transGeo = new THREE.BoxGeometry(doorW - frameT * 1.9, 0.075, depth * 0.85);
-  const strapGeo = new THREE.BoxGeometry(0.46, 0.09, depth + 0.035);
-  const latchGeo = new THREE.BoxGeometry(0.07, 0.26, 0.20);
-
-  const leaf = new THREE.Group();
-  const frameMesh = new THREE.Mesh(frameGeo, woodMat);
-  const paneMesh = new THREE.Mesh(paneGeo, glassMat);
-  const mull = new THREE.Mesh(mullGeo, woodMat); mull.position.set(mullX, frameT + (mullTop - frameT) * 0.5, 0);
-  const t1 = new THREE.Mesh(transGeo, woodMat); t1.position.set(doorW * 0.5, straightH * 0.38, 0);
-  const t2 = new THREE.Mesh(transGeo, woodMat); t2.position.set(doorW * 0.5, straightH * 0.76, 0);
-  const s1 = new THREE.Mesh(strapGeo, ironMat); s1.position.set(0.24, straightH * 0.22, 0);
-  const s2 = new THREE.Mesh(strapGeo, ironMat); s2.position.set(0.24, straightH * 0.84, 0);
-  const latch = new THREE.Mesh(latchGeo, ironMat); latch.position.set(doorW - 0.10, straightH * 0.44, 0.07);
-
-  leaf.add(frameMesh, paneMesh, mull, t1, t2, s1, s2, latch);
-  // Mirror cleanly for the Right casement leaf!
-  if (dir < 0) leaf.scale.x = -1;
-  hingeGrp.add(leaf);
-
-  disposables.push(frameGeo, paneGeo, mullGeo, transGeo, strapGeo, latchGeo);
-  return hingeGrp;
 }
 
 /** Animated 3D GLSL teardrop flame ShaderMaterial (highp precision matching Three.js vertex shader!) */
@@ -358,9 +216,8 @@ export function buildWorldArchitecture(renderer, disposables) {
   const warmGlowTex = makeSoftGlowTexture(255, 202, 110, 1);
   const oakFloorTex = createAntiqueFloorTex('#17100b', 5);
   const parlorFloorTex = createAntiqueFloorTex('#110c09', 5);
-  const leadedGlassTex = createLeadedGlassTex(renderer);
   const candleFlame = createCandleFlameShader(disposables);
-  disposables.push(warmGlowTex, oakFloorTex, parlorFloorTex, leadedGlassTex);
+  disposables.push(warmGlowTex, oakFloorTex, parlorFloorTex);
 
   const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x26170e, map: oakFloorTex, roughness: 0.68, metalness: 0.06 });
   const richMahoganyMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1b, map: oakFloorTex, roughness: 0.62, metalness: 0.08 });
@@ -371,11 +228,7 @@ export function buildWorldArchitecture(renderer, disposables) {
   });
   const ceilingMat = new THREE.MeshBasicMaterial({ color: 0x0c0806, fog: true });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, metalness: 0.82, roughness: 0.42 });
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    map: leadedGlassTex, transparent: true, opacity: 0.88, roughness: 0.16, metalness: 0.15,
-    side: THREE.DoubleSide, depthWrite: false,
-  });
-  disposables.push(darkWoodMat, richMahoganyMat, agedBronzeMat, brassMat, waxMat, ceilingMat, ironMat, glassMat);
+  disposables.push(darkWoodMat, richMahoganyMat, agedBronzeMat, brassMat, waxMat, ceilingMat, ironMat);
 
   // =========================================================================
   // 1. ACT I — ROOFED CASTLE STUDY + SINGLE TRUE 3D ARCHED SWINGING WINDOW!
@@ -435,6 +288,7 @@ export function buildWorldArchitecture(renderer, disposables) {
     leg.position.set(lx, -1.26, lz);
     studyGrp.add(leg);
   });
+  tabletop.renderOrder = -1;
   studyGrp.add(tabletop, apron);
 
   const blotter = new THREE.Mesh(
@@ -442,6 +296,7 @@ export function buildWorldArchitecture(renderer, disposables) {
     [blotterSideMat, blotterSideMat, blotterMat, blotterSideMat, blotterSideMat, blotterSideMat]
   );
   blotter.position.set(0, 0.017, 0);
+  blotter.renderOrder = -2;
   studyGrp.add(blotter);
 
   const lampPoolMat = new THREE.MeshBasicMaterial({
@@ -514,11 +369,7 @@ export function buildWorldArchitecture(renderer, disposables) {
   bayRevealR.rotation.y = -Math.PI / 2; bayRevealR.position.set(2.45, -0.32, -(bayDepth * 0.5 + 0.04));
   windowWallGrp.add(baySill, bayRevealL, bayRevealR);
 
-  // EXACT-FITTING 3D POINTED-GOTHIC-ARCH MAHOGANY & DIAMOND-LEADED GLASS CASEMENTS (ZERO DOUBLE WINDOWS!)
-  const casementL = buildGothicArchedCasement(true, 2.41, 3.66, 5.55, richMahoganyMat, ironMat, glassMat, disposables);
-  casementL.position.set(-2.41, -3.11, 0.06);
-  const casementR = buildGothicArchedCasement(false, 2.41, 3.66, 5.55, richMahoganyMat, ironMat, glassMat, disposables);
-  casementR.position.set(2.41, -3.11, 0.06);
+  const [casementL, casementR] = buildStudyWindow(renderer, walnutPBR, disposables);
   windowWallGrp.add(casementL, casementR);
 
   studyGrp.add(windowWallGrp);
@@ -1068,20 +919,9 @@ export function buildWorldArchitecture(renderer, disposables) {
   // =========================================================================
   // ASYNC PHOTOREALISTIC TEXTURE LOADER
   // =========================================================================
-  async function loadPortals() {
-    const [walnutRes, winRes, stoneRes, cobbleRes, bookRes, parlorWallRes, rugRes] = await Promise.all([
-      loadFirstImage(['/assets/walnut-desk.webp']),
-      loadFirstImage(['/assets/world/study-window-arch.webp', '/assets/world/study-window.webp']),
-      loadFirstImage(['/assets/world/gothic-stone.webp']),
-      loadFirstImage(['/assets/world/wet-cobbles.webp']),
-      loadFirstImage(['/assets/world/secret-bookcase.webp']),
-      loadFirstImage(['/assets/world/parlor-wall.webp']),
-      loadFirstImage(['/assets/world/persian-runner.webp']),
-    ]);
-
-    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
-    void walnutRes; // Study tabletop & Archive furniture now use dedicated seamless walnutPBR + blotterPBR!
-
+  async function loadStudyWindow(signal) {
+    const winRes = await loadFirstImage(['/assets/world/study-window-arch.webp', '/assets/world/study-window.webp']);
+    if (signal.aborted) return;
     if (winRes?.img) {
       const tWin = compilePortalTexture(winRes.img, 'window', renderer);
       studyWindowMat.map = tWin;
@@ -1089,6 +929,19 @@ export function buildWorldArchitecture(renderer, disposables) {
       studyWindowMat.needsUpdate = true;
       disposables.push(tWin);
     }
+  }
+
+  async function loadPortals(signal) {
+    const [stoneRes, cobbleRes, bookRes, parlorWallRes, rugRes] = await Promise.all([
+      loadFirstImage(['/assets/world/gothic-stone.webp']),
+      loadFirstImage(['/assets/world/wet-cobbles.webp']),
+      loadFirstImage(['/assets/world/secret-bookcase.webp']),
+      loadFirstImage(['/assets/world/parlor-wall.webp']),
+      loadFirstImage(['/assets/world/persian-runner.webp']),
+    ]);
+
+    if (signal.aborted) return;
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 
     if (stoneRes?.img) {
       // Strip every bright green moss speck cleanly into weathered charcoal-basalt stone!
@@ -1097,12 +950,14 @@ export function buildWorldArchitecture(renderer, disposables) {
       stoneWallMat.color.setHex(0x9cb0c9);
       stoneWallMat.needsUpdate = true;
 
-      const tShaft = cleanBasaltStoneTexture(stoneRes.img, 3, 2, renderer);
+      const tShaft = tCourt.clone();
+      tShaft.repeat.set(3, 2);
       shaftWallMat.map = tShaft;
       shaftWallMat.color.setHex(0xa8b6c8);
       shaftWallMat.needsUpdate = true;
 
-      const tCurb = cleanBasaltStoneTexture(stoneRes.img, 5, 1, renderer);
+      const tCurb = tCourt.clone();
+      tCurb.repeat.set(5, 1);
       stoneCurbMat.map = tCurb;
       stoneCurbMat.color.setHex(0x8899ad);
       stoneCurbMat.needsUpdate = true;
@@ -1114,6 +969,8 @@ export function buildWorldArchitecture(renderer, disposables) {
       disposables.push(tCourt, tShaft, tCurb);
     }
 
+    await new Promise(requestAnimationFrame);
+    if (signal.aborted) return;
     if (cobbleRes?.img) {
       const tCobble = new THREE.Texture(cobbleRes.img);
       tCobble.colorSpace = THREE.SRGBColorSpace;
@@ -1130,6 +987,8 @@ export function buildWorldArchitecture(renderer, disposables) {
       disposables.push(tCobble);
     }
 
+    await new Promise(requestAnimationFrame);
+    if (signal.aborted) return;
     if (bookRes?.img) {
       const tFull = new THREE.Texture(bookRes.img);
       tFull.colorSpace = THREE.SRGBColorSpace;
@@ -1182,6 +1041,8 @@ export function buildWorldArchitecture(renderer, disposables) {
       disposables.push(tFull, tL0, tR0, sculptL.map, sculptL.normalMap, sculptL.geo, matL, sculptR.map, sculptR.normalMap, sculptR.geo, matR);
     }
 
+    await new Promise(requestAnimationFrame);
+    if (signal.aborted) return;
     if (parlorWallRes?.img) {
       const tParlor = new THREE.Texture(parlorWallRes.img);
       tParlor.colorSpace = THREE.SRGBColorSpace;
@@ -1225,6 +1086,8 @@ export function buildWorldArchitecture(renderer, disposables) {
       disposables.push(tParlor, tStudyWall, tMantel);
     }
 
+    await new Promise(requestAnimationFrame);
+    if (signal.aborted) return;
     if (rugRes?.img) {
       const tRug = new THREE.Texture(rugRes.img);
       tRug.colorSpace = THREE.SRGBColorSpace;
@@ -1271,7 +1134,7 @@ export function buildWorldArchitecture(renderer, disposables) {
     }
 
     // 2. Courtyard + Mechanical Splitting Stone Vault Doors + Low Drifting Storm Mist!
-    courtyardGrp.visible = camPos.y < 14 && camPos.y > -25 && camPos.x > -4;
+    courtyardGrp.visible = windowSwing > 0 && camPos.y < 14 && camPos.y > -25 && camPos.x > -4;
     shaftGrp.visible = courtyardGrp.visible && camPos.y > -20.4 && (vaultOpen > 0.02 || camPos.y < -4.5);
     const inCourtyardTop = courtyardGrp.visible && camPos.y > -5.4;
     for (let i = 0; i < courtMists.length; i++) {
@@ -1371,5 +1234,5 @@ export function buildWorldArchitecture(renderer, disposables) {
     }
   }
 
-  return { root, update, loadPortals, triggerCourtyardBolt, getBoltFlash: () => boltUniforms.uAlpha.value };
+  return { root, studyGrp, update, loadStudyWindow, loadPortals, triggerCourtyardBolt, getBoltFlash: () => boltUniforms.uAlpha.value };
 }

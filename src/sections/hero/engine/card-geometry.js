@@ -20,8 +20,8 @@ function createRoundedRectShape(w, h, r) {
   return s;
 }
 
-function createSculptedFaceGeometry(w, h, r, macroHeight, texW, texH, dispScale) {
-  const geo = new THREE.PlaneGeometry(w, h, 72, 108);
+function createSculptedFaceGeometry(w, h, r, macroHeight, texW, texH, dispScale, cols = 72, rows = 108) {
+  const geo = new THREE.PlaneGeometry(w, h, cols, rows);
   const pos = geo.attributes.position;
   const uv = geo.attributes.uv;
   const hw = w * 0.5;
@@ -95,7 +95,8 @@ function buildMysticEnvironment(renderer) {
   addPanel(0x9fb2cc, 1.5, 4.6, 9.0, [-6.8, 1.5, 2.8], [0, 1.15, 0]);
   addPanel(0x5c4222, 1.0, 9.0, 5.0, [0, -5.6, 3.2], [-1.0, 0, 0]);
 
-  const rt = pmrem.fromScene(envScene, 0.045);
+  // Keep the studio reflections within Three's 20-sample blur kernel.
+  const rt = pmrem.fromScene(envScene, 0.041);
   pmrem.dispose();
   envScene.traverse((obj) => {
     if (obj.isMesh) { obj.geometry.dispose(); obj.material.dispose(); }

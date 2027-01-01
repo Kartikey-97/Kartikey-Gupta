@@ -26,7 +26,9 @@ export function PortfolioEntry({ children }: { children: ReactNode }) {
   const onUnavailable = useCallback(() => setWebglFailed(true), []);
   useEffect(() => {
     const narrow = matchMedia('(max-width: 780px), (max-height: 540px)');
-    const select = () => setMode(narrow.matches ? 'mobile' : 'desktop');
+    const select = () => {
+      setMode(narrow.matches ? 'mobile' : 'desktop');
+    };
     select();
     narrow.addEventListener('change', select);
     return () => narrow.removeEventListener('change', select);
@@ -36,10 +38,10 @@ export function PortfolioEntry({ children }: { children: ReactNode }) {
   const mobile = mode === 'mobile' || webglFailed;
   return (
     <EditionBoundary fallback={children}>
-      {!mobile && <FogCurtain label="Entering the World" ready={ready} />}
+      <FogCurtain ready={ready} />
       <Suspense fallback={loading}>
         {mode === 'pending' ? loading : mobile ? (
-          <MobileEdition />
+          <MobileEdition onReady={onReady} />
         ) : (
           <WorldExperience onReady={onReady} onUnavailable={onUnavailable} />
         )}

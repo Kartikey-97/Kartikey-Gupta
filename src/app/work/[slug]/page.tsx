@@ -42,8 +42,9 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
         <nav className="mono-topbar" aria-label="Monograph navigation">
           <Link href="/#work" className="mono-back mono-with-arrow">
             <EditorialArrow dir="left" />
-            <span>Portfolio</span>
+            <span>All projects</span>
           </Link>
+          <Link className="mono-back" href="/overview">Quick view</Link>
           <span className="mono-code">
             {project.code} · {project.year}
           </span>
@@ -52,10 +53,9 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
         <header className="mono-header">
           <div className="mono-kicker">
             <span>{project.subtitle}</span>
-            <span className="mono-kicker-grade">{project.gradeFull}</span>
           </div>
           <h1 className="mono-title">{project.title}</h1>
-          <p className="mono-thesis">&ldquo;{project.thesis}&rdquo;</p>
+          <p className="mono-thesis">{project.cardSummary}</p>
           <div className="mono-actions">
             {project.links.map((l, i) => (
               <a
@@ -74,43 +74,43 @@ export default async function WorkMonographPage({ params }: WorkPageProps) {
 
         <div className="mono-metric-band">{project.impactMetric}</div>
 
-        {/* Pure text & links, no shrunk desktop screenshots */}
-        <section className="mono-constraints" aria-label="Engineering constraints">
-          <div className="mono-constraint">
-            <span className="mono-label">I · What Misled First</span>
-            <p>{project.brokeFirst}</p>
-          </div>
-          <div className="mono-constraint">
-            <span className="mono-label">II · What I Refused to Do</span>
-            <p>{project.refused}</p>
-          </div>
-          <div className="mono-constraint">
-            <span className="mono-label">III · Still Unfinished</span>
-            <p>{project.unfinished}</p>
-          </div>
+        <figure className="mono-exhibit">
+          <a href={project.media.image} target="_blank" rel="noopener noreferrer"
+            aria-label={`Open the full ${project.title} screenshot in a new tab`}>
+            <img src={project.media.image} alt={project.media.caption}
+              width={1280} height={project.id === 'phasesight' ? 800 : 720} />
+          </a>
+          <figcaption>{project.media.caption}</figcaption>
+        </figure>
+
+        <section className="mono-design">
+          <h2>How it works</h2>
+          <ol className="mono-pipeline">
+            {project.pipeline.map((step, i) => (
+              <li key={step}>
+                <span aria-hidden="true">0{i + 1}</span>
+                {step}
+                {i < project.pipeline.length - 1 && <EditorialArrow dir="right" />}
+              </li>
+            ))}
+          </ol>
+          <p>{project.architecture}</p>
         </section>
 
-        <section className="mono-mechanics" aria-label="System details">
-          <div className="mono-block">
-            <h2>Context &amp; Failure Surface</h2>
-            <p>{project.problem}</p>
-          </div>
-          <div className="mono-block">
-            <h2>System Mechanics</h2>
-            <p>{project.architecture}</p>
-          </div>
-          <div className="mono-block">
-            <h2>Measured Evidence</h2>
-            <p>{project.outcome}</p>
-          </div>
-          <div className="mono-block">
-            <h2>Instruments Used</h2>
-            <div className="mono-tags">
-              {project.stack.map((s) => (
-                <span key={s}>{s}</span>
-              ))}
-            </div>
-          </div>
+        <section className="mono-reasoning">
+          <h2>What went wrong</h2>
+          <p>{project.brokeFirst}</p>
+          <h2>What I changed</h2>
+          <p>{project.refused}</p>
+        </section>
+
+        <section className="mono-evidence">
+          <h2>Results</h2>
+          <p>{project.outcome}</p>
+          <h2>What I’d test next</h2>
+          <p>{project.unfinished}</p>
+          <h2>Tech stack</h2>
+          <p>{project.stack.join(' · ')}</p>
         </section>
 
         <footer className="mono-next">

@@ -23,21 +23,21 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'Python',
         code: 'LANG · 01',
         proof:
-          'Primary language powering PhaseSight optical metrology, ManakSetu RAG pipelines, CyberMesh proxy, and async tooling.',
+          'I use Python for video analysis in PhaseSight, document retrieval in ManakSetu and request handling in CyberMesh.',
       },
       {
         id: 'cpp',
         name: 'C++',
         code: 'LANG · 02',
         proof:
-          'Algorithmic problem-solving (CodeChef 1615, DP, graphs, sliding window) and performance-critical data structures.',
+          'I use C++ for graph algorithms and dynamic programming on CodeChef, where I reached a rating of 1615.',
       },
       {
         id: 'typescript',
         name: 'TypeScript',
         code: 'LANG · 03',
         proof:
-          'Type-safe frontend engineering powering PhaseSight’s Next.js 16 workstation, ManakSetu, CyberMesh, and this portfolio.',
+          'I built the PhaseSight workstation and the interactive chapters of this portfolio with TypeScript and React.',
       },
       {
         id: 'sql',
@@ -65,7 +65,7 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'LLM & RAG',
         code: 'ML · 02',
         proof:
-          'Qdrant Cloud + Gemini embeddings, deterministic multi-signal reranking, and schema-constrained structured reasoning in ManakSetu.',
+          'ManakSetu retrieves BIS standards with Gemini embeddings and Qdrant, then ranks the matches for each requirement.',
       },
       {
         id: 'transformers',
@@ -79,13 +79,13 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'NumPy / SciPy',
         code: 'ML · 04',
         proof:
-          'Vectorized spectral analysis (Welch PSD/CSD), Fourier phase correlation, and optical displacement tracking in PhaseSight.',
+          'I use NumPy and SciPy to turn motion measured in PhaseSight into a spectrum of vibration frequencies.',
       },
     ],
   },
   {
     roman: 'III',
-    title: 'BACKEND & TOOLING',
+    title: 'SYSTEMS & TOOLS',
     subtitle: 'Architecture & Craft',
     tools: [
       {
@@ -93,21 +93,21 @@ export const STACK_PILLARS: StackPillar[] = [
         name: 'FastAPI / Async',
         code: 'SYS · 01',
         proof:
-          'Non-blocking HTTP & SSE streaming APIs engineered for predictable p99 latency under concurrent load.',
+          'PhaseSight streams measurements over WebSockets. CyberMesh uses FastAPI to check requests and stream policy decisions.',
       },
       {
         id: 'postgres',
         name: 'PostgreSQL',
         code: 'SYS · 02',
         proof:
-          'ACID schema modeling in ManakSetu, Neon pgvector semantic search powering this portfolio’s AI mirror, and query optimization.',
+          'ManakSetu stores its records in PostgreSQL. This portfolio uses pgvector on Neon to search notes for the Mirror.',
       },
       {
         id: 'threejs',
         name: 'Three.js / GLSL',
         code: 'SYS · 03',
         proof:
-          'Real-time PBR shaders, procedural normal-map compilation, and interactive 3D web experiences.',
+          'This portfolio uses Three.js for the rooms and GLSL to light the raised ridges, clouds and cloak on the card.',
       },
       {
         id: 'linux-git',

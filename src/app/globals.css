@@ -68,58 +68,6 @@ body {
   outline-offset: 3px;
 }
 
-/* === 1. VOLUMETRIC BILLOWING GRAY FOG PRELOADER === */
-.fog-curtain {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-}
-.fog-curtain.parting {
-  pointer-events: none;
-}
-.fog-curtain-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.fog-curtain-sigil {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  font: 400 10px var(--font-jetbrains-mono), monospace;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: rgba(237, 232, 223, 0.72);
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.85);
-  transition: opacity 0.7s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.fog-curtain.parting .fog-curtain-sigil {
-  opacity: 0;
-  transform: translate3d(0, -14px, 0) scale(0.96);
-}
-.fog-curtain-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #C8A96A;
-  box-shadow: 0 0 18px rgba(200, 169, 106, 0.78);
-  animation: fogPulse 1.8s ease-in-out infinite;
-}
-@keyframes fogPulse {
-  0%, 100% { opacity: 0.48; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.14); }
-}
-
 /* === 2. GLOBAL PENDULUM LANTERN CURSOR + WARM GLOW AURA === */
 @media (pointer: fine) and (hover: hover) {
   body.lantern-cursor-on,
@@ -767,8 +715,7 @@ body.dossier-open .chapter-spine {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .global-lantern-flame,
-  .fog-curtain-dot {
+  .global-lantern-flame {
     animation: none !important;
   }
 }
@@ -795,20 +742,83 @@ body.dossier-open .chapter-spine {
   .ed-app *, .world-app * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* The server paints the same sigil and mist before the canvas takes over. */
-.world-intro { display: none; }
-@media (scripting: enabled) and (min-width: 781px) and (min-height: 541px) {
-  .world-intro { display: flex; }
-  .world-intro:not(.parting) {
-    background: #8e9095 url('/assets/entry-mist.svg') center / cover;
-  }
-  /* A blocked script must never leave the HTML edition behind the curtain. */
-  .world-intro:not(.parting) { animation: release-folio 0s 8s forwards; }
+/* The first paint and the reveal use the same pre-rendered cloud field.
+   Two overlapping soft masks part without a seam or a new canvas. */
+.world-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  overflow: hidden;
+  background: #202530;
+  animation: release-folio 0s 15s forwards;
 }
-@media (scripting: enabled) and (max-width: 780px), (scripting: enabled) and (max-height: 540px) {
-  .folio-loading .folio-lite { animation: release-folio 0s 2s reverse backwards; }
+.entry-mist {
+  position: absolute;
+  inset: -5%;
+  animation: mist-drift 6s ease-in-out infinite alternate;
 }
-@keyframes release-folio {
-  from { visibility: visible; }
-  to { visibility: hidden; }
+.entry-mist::before, .entry-mist::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#b8c3cf18, #d3cfca12), #202530 url('/assets/entry-fog.webp') center / cover;
+  mask-image: linear-gradient(to right, black 54%, transparent 81%);
+  transition: transform 1.05s cubic-bezier(.4,0,.28,1);
+}
+.entry-mist::after {
+  mask-image: linear-gradient(to left, black 54%, transparent 81%);
+}
+.entry-status {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  color: #fff1d6;
+  font: 600 clamp(11px, 1vw, 14px)/1.5 var(--font-cinzel), Georgia, serif;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+  text-shadow: 0 1px 4px #08090b, 0 0 16px #08090b;
+  transition: opacity .28s ease-out;
+}
+.entry-status::before, .entry-status::after {
+  content: "";
+  width: min(10vw, 70px);
+  height: 1px;
+  background: linear-gradient(to right, transparent, #f4d496);
+  animation: entry-glimmer 1.5s ease-in-out infinite alternate;
+}
+.entry-status::after { transform: scaleX(-1); }
+@keyframes entry-glimmer {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+.parting .entry-status { opacity: 0; }
+.world-intro.parting {
+  pointer-events: none;
+  background: transparent;
+  animation: release-folio 0s 15s forwards, mist-clear 1.05s ease-in-out forwards;
+}
+.parting .entry-mist::before { transform: translate3d(-33%, -5%, 0) scale(1.15); }
+.parting .entry-mist::after { transform: translate3d(33%, 5%, 0) scale(1.15); }
+@keyframes mist-drift {
+  from { transform: translate3d(-3%, 1%, 0); }
+  to { transform: translate3d(3%, -1%, 0) scale(1.07); }
+}
+@keyframes mist-clear {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+/* If the application fails to hydrate, leave the HTML portfolio accessible. */
+@keyframes release-folio { to { visibility: hidden; } }
+@media (scripting: none) { .world-intro { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .entry-mist, .entry-status::before, .entry-status::after { animation: none; }
+  .entry-status { transition: none; }
+  .entry-mist::before, .entry-mist::after { transition: none; }
+  .world-intro.parting { animation-duration: 0s, .1s; }
+  .parting .entry-mist::before, .parting .entry-mist::after { transform: none; }
 }

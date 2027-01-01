@@ -72,12 +72,19 @@ const SKY_FRAG = /* glsl */ `
       float radial = max(0.0, dot(dir, normalize(fwd)));
       float centerGlow = pow(radial, 5.2) * 0.65 + pow(radial, 2.4) * 0.18;
       float vig = smoothstep(0.58, 0.96, radial);
-      float m1 = fbm(dir.xy * 3.4 + vec2(uTime * 0.014, -uTime * 0.008));
-      float m2 = fbm(dir.xy * 6.2 - vec2(uTime * 0.018, uTime * 0.010) + m1 * 0.55);
+      float m1 = noise(dir.xy * 3.4 + vec2(uTime * 0.014, -uTime * 0.008));
+      float m2 = noise(dir.xy * 6.2 - vec2(uTime * 0.018, uTime * 0.010) + m1 * 0.55);
       float wisp = smoothstep(0.32, 0.88, m1 * 0.6 + m2 * 0.4);
       vec3 baseMist = mix(vec3(0.0020, 0.0024, 0.0036), vec3(0.0052, 0.0068, 0.0110), smoothstep(-0.45, 0.55, h));
       vec3 glowMist = vec3(0.022, 0.028, 0.044) * centerGlow + vec3(0.0075, 0.0095, 0.0145) * (wisp * 0.55);
       col = mix(col, (baseMist + glowMist) * mix(0.22, 1.0, vig), uHeroMist);
+    }
+
+    // The entrance has its own interactive fog. Skip the two storm noise
+    // fields while every feature that uses them is invisible.
+    if (uCloudStrength + uMoonStrength + uStarStrength + uLightning == 0.0) {
+      gl_FragColor = vec4(col, 1.0);
+      return;
     }
 
     // Swirling nocturnal Backlund clouds

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, createRNG, makeCanvas, smoothstep } from '@/engine/shared/canvas-utils';
+import { clamp, createRNG, lerp, makeCanvas, smoothstep } from '@/engine/shared/canvas-utils';
 
 /* =========================================================================
    BACKLUND ESTATE ARCHITECTURAL TEXTURE COMPILERS
@@ -668,6 +668,13 @@ export function createWalnutGrainPBR(renderer, repeatX = 2, repeatY = 1) {
   const plankOffsets = Array.from({ length: plankCount }, () => rng() * 14.0);
   const plankTints = Array.from({ length: plankCount }, () => 0.88 + rng() * 0.24);
   const hBuf = new Float32Array(W * H);
+  // Vary the spacing of the fibres within each board. The long curves
+  // follow the wood grain, with shorter streaks breaking up the reflection.
+  const fibres = Float32Array.from({ length: 512 }, () => rng() - .5);
+  function streak(v) {
+    const i = Math.floor(v);
+    return lerp(fibres[i & 511], fibres[(i + 1) & 511], v - i);
+  }
 
   for (let y = 0; y < H; y++) {
     const pIdx = Math.min(plankCount - 1, Math.floor(y / plankH));
@@ -677,15 +684,11 @@ export function createWalnutGrainPBR(renderer, repeatX = 2, repeatY = 1) {
     const pTint = plankTints[pIdx];
 
     for (let x = 0; x < W; x++) {
-      const u = x / W;
-      const v = y / H;
-      const wave =
-        Math.sin((localY * 11.0 + Math.sin(u * Math.PI * 2 + pOff) * 1.15) * Math.PI) * 0.5 + 0.5;
-      const fine =
-        Math.sin(u * Math.PI * 6 + v * 72.0 + pOff * 3.0) * 0.22 +
-        Math.sin(u * Math.PI * 16 + v * 190.0) * 0.10;
-      const pore = ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1);
-      const grain = clamp(wave * 0.68 + fine * 0.25 + (pore - 0.5) * 0.10, 0, 1);
+      const u = x * Math.PI * 2 / W;
+      const bend = Math.sin(u + pOff + localY * 3) * 4.5 + Math.sin(3 * u + pOff) * 1.1;
+      const v = y + bend + .32 * Math.sin(7 * u + localY * 14);
+      const streaks = .48 * streak(v * .087) + .39 * streak(v * .37) + .33 * streak(v * 1.28);
+      const grain = clamp(.37 + streaks + (rng() - .5) * .19, 0, 1);
       const height = grain * (0.5 + 0.5 * seam);
       hBuf[y * W + x] = height;
 

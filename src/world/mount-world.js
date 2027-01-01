@@ -83,28 +83,21 @@ export function mountUnifiedWorld({
   scene.add(rovingRim);
 
   const disposables = [];
+  const cardSt = buildCardStation(disposables, reduceMotion);
+  const front = cardSt.loadFront();
   const worldSky = buildWorldSky(disposables);
-  scene.add(worldSky.root);
-
-  const arch = buildWorldArchitecture(renderer, disposables);
-  scene.add(arch.root);
-
-  const cardSt = buildCardStation(renderer, disposables);
-  const deskSt = buildDeskStation(renderer, disposables);
-  const quarrySt = buildQuarryStation(renderer, disposables);
-  const archiveSt = buildArchiveStation(renderer, disposables);
-  const parlorSt = buildParlorStation(renderer, disposables, reduceMotion);
-
-  scene.add(cardSt.root, deskSt.root, quarrySt.root, archiveSt.root, parlorSt.root);
+  scene.add(worldSky.root, cardSt.root);
+  const stations = { card: cardSt };
+  let frontReady = false, revealed = false, backReady = false, backLoading = false;
 
   // Real interactive spring-physics parting gray fog over Station 0 — thick billowing sides, razor-clear Tarot Card!
   const fogEngine = fogCanvas ? createSpringPuffFog(fogCanvas, reduceMotion) : null;
-  const fogTuning = { outerFog: 1.84, cardFog: 0.02, nameFog: 0.01 };
+  const fogTuning = { outerFog: 2.72, cardFog: 0.38, nameFog: 0.12 };
   const fogLantern = { x: 0.5, y: 0.5, vx: 0, vy: 0, active: false };
   if (fogEngine) {
     fogEngine.setZones(
-      { cx: 0.5, cy: 0.50, hw: 0.22, hh: 0.45 },
-      { cx: 0.5, cy: 0.50, hw: 0.22, hh: 0.16 }
+      { cx: 0.5, cy: 0.50, hw: 0.185, hh: 0.42 },
+      { cx: 0.5, cy: 0.50, hw: 0.16, hh: 0.16 }
     );
   }
 
@@ -112,9 +105,10 @@ export function mountUnifiedWorld({
   // earlier frames so looking down the shaft or opening the doors doesn't
   // synchronously transfer a whole room of maps in one draw.
   const pendingMaps = [];
-  function queueRoomMaps() {
+  const pendingRooms = [];
+  function queueRoomMaps(groups) {
     const maps = new Set();
-    for (const group of [arch.root, quarrySt.root, archiveSt.root, parlorSt.root]) {
+    for (const group of groups) {
       group.traverse(object => {
         if (!object.material) return;
         const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -128,32 +122,79 @@ export function mountUnifiedWorld({
     pendingMaps.push(...maps);
   }
 
-  // Fast Vercel First Paint: compile Hero Card FIRST so Act 0 unlocks in ~300ms,
-  // then load remaining estate room plates in the background without blocking!
-  cardSt.loadArt().then(() => {
+  front.then(() => {
     if (disposed) return;
-    try {
-      camera.position.set(0, 38.02, 6.45);
-      camera.lookAt(0, 38.0, 0);
-      renderer.render(scene, camera);
-    } catch { /* ignore */ }
-    if (callbacks.onReady) callbacks.onReady();
-
-    Promise.allSettled([
-      arch.loadPortals(),
-      quarrySt.loadArt(),
-      archiveSt.loadArt(),
-      parlorSt.loadArt(),
-    ]).then(async () => {
-      if (disposed) return;
-      queueRoomMaps();
-      try {
-        if (typeof renderer.compileAsync === 'function') {
-          await renderer.compileAsync(scene, camera);
-        }
-      } catch { /* ignore */ }
-    });
+    frontReady = true;
+  }, error => {
+    if (disposed) return;
+    console.error('Unable to load card artwork', error);
+    callbacks.onUnavailable?.();
   });
+
+  async function prepareBack() {
+    if (backReady || backLoading || !frontReady) return;
+    backLoading = true;
+    try {
+      await cardSt.loadBack(renderer);
+      if (disposed) return;
+      backReady = true;
+      if (reduceMotion) spin.card.angle = spin.card.target;
+    } catch (error) {
+      // Keep the front usable. A subsequent turn retries the reverse.
+      spin.card.target = 0;
+      console.warn('Unable to load reverse artwork', error);
+    } finally {
+      backLoading = false;
+    }
+  }
+
+  // Prepare the study while the front engraving is running in the worker.
+  // Later rooms are expensive, even when invisible. Only build them on a
+  // journey beyond the desk, ahead of the window, shaft and bookcase.
+  const builders = [
+    { key: 'arch', neededAt: 0, build: () => buildWorldArchitecture(renderer, disposables) },
+    { key: 'desk', neededAt: 0, build: () => buildDeskStation(renderer, disposables) },
+    { key: 'quarry', neededAt: .35, build: () => buildQuarryStation(renderer, disposables) },
+    { key: 'archive', neededAt: .55, build: () => buildArchiveStation(renderer, disposables) },
+    { key: 'parlor', neededAt: .78, build: () => buildParlorStation(renderer, disposables, reduceMotion) },
+  ];
+  const roomLoads = new AbortController();
+  function prepareRoom() {
+    const { key, build } = builders.shift();
+    const room = build();
+    stations[key] = room;
+    scene.add(room.root);
+    const signal = roomLoads.signal;
+    if (key === 'arch') {
+      room.loadStudyWindow(signal).catch(error => {
+        if (!disposed) console.warn('Unable to load study window', error);
+      });
+      return;
+    }
+    if (key === 'desk') {
+      // Start linking while the card worker is busy.
+      renderer.compile(room.root, camera, scene);
+      renderer.compile(stations.arch.studyGrp, camera, scene);
+      return;
+    }
+    if (key === 'quarry') {
+      const { arch } = stations;
+      arch.loadPortals(signal).then(() => {
+        if (!disposed) queueRoomMaps(arch.root.children.filter(group => group !== arch.studyGrp));
+      }).catch(error => {
+        if (!disposed) console.warn('Unable to load portal artwork', error);
+      });
+    }
+    // Build fallback meshes only on failure, never while real art is in flight.
+    room.loadArt(signal).catch(error => {
+      if (!disposed) console.warn('Unable to load room artwork', error);
+    }).then(() => {
+      if (disposed) return;
+      room.ensureVisibleArt();
+      queueRoomMaps([room.root]);
+      pendingRooms.push(room.root);
+    });
+  }
 
   const screenBolt = boltCanvas ? createScreenBoltEngine(boltCanvas, reduceMotion) : { strikeFrom() {}, strikeLeodero() {}, render() {} };
   const mirrorFx = mirrorFxCanvas
@@ -162,13 +203,16 @@ export function mountUnifiedWorld({
 
   let targetU = 0;
   let smoothU = 0;
+  let flight = null;
   let readAllDiary = reduceMotion;
+  let diaryPlayback = null;
   let activeStation = 'card';
   let hoveredToolId = null;
   let hoveredTyrant = false;
   let selectedToolId = null;
   let rayHoveredArtifactIdx = -1;
   let hudHoveredArtifactIdx = -1;
+  let lastProjectHover = -1;
   let activeModalIdx = -1;
   let parlorSpinAccum = 0;
   let parlorNauseaTime = 0;
@@ -209,9 +253,16 @@ export function mountUnifiedWorld({
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const projVec = new THREE.Vector3();
+  const sapphire = new THREE.Color(0x5292ff);
   const velvetDarkCol = new THREE.Color('#0b0807');
+  const windowLamp = new THREE.Vector3(5.1, 3.9, -1.25);
+  const windowMoon = new THREE.Vector3(11.2, 4.6, -4.9);
+  const lamplight = new THREE.Color('#ffd29a');
+  const moonlight = new THREE.Color('#adc9eb');
 
   let baseFov = 36;
+  let parlorFov = 36;
+  let mirrorFormDrop = 0;
   let lastAppliedFov = 36;
 
   const viewport = window.visualViewport;
@@ -235,8 +286,12 @@ export function mountUnifiedWorld({
     const h = Math.max(1, window.innerHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Gently widen FOV on narrower windows/tablets so desk props & mirror never clip
+    // Frame the central props by height. The offset mirror also needs space
+    // for the contact column, so keep at least 8.6 world units across its plane.
     baseFov = w / h < 1.35 ? Math.min(52, 36 + (1.35 - w / h) * 18) : 36;
+    parlorFov = Math.max(baseFov, THREE.MathUtils.radToDeg(2 * Math.atan(.5 / camera.aspect)));
+    const parlorHeight = 2 * 8.6 * Math.tan(THREE.MathUtils.degToRad(parlorFov / 2));
+    mirrorFormDrop = h * 2.25 / parlorHeight + 58;
     camera.fov = baseFov;
     lastAppliedFov = baseFov;
     camera.updateProjectionMatrix();
@@ -246,8 +301,14 @@ export function mountUnifiedWorld({
   window.addEventListener('resize', resize, { passive: true });
 
   function updateScrollTarget() {
+    if (activeModalIdx >= 0) return;
     if (scrollRange() !== range) return; // Resize may clamp scrollTop before the resize event.
-    targetU = clamp(scrollPort.scrollTop / range, 0, 1);
+    const position = clamp(scrollPort.scrollTop / range, 0, 1);
+    // Native scroll positions round to device pixels. Only user movement cancels travel.
+    if (flight && Math.abs(position - targetU) * range <= 1) return;
+    if (diaryPlayback && Math.abs(position - targetU) * range > 1) diaryPlayback.playing = false;
+    flight = null;
+    targetU = position;
   }
   updateScrollTarget();
   scrollPort.addEventListener('scroll', updateScrollTarget, { passive: true });
@@ -255,20 +316,13 @@ export function mountUnifiedWorld({
   function pickActiveStation(clientX, clientY) {
     ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const map = {
-      card: cardSt.getHitTargets(),
-      desk: deskSt.getHitTargets(),
-      quarry: quarrySt.getHitTargets(),
-      archive: archiveSt.getHitTargets(),
-      parlor: parlorSt.getHitTargets(),
-    };
-    const targets = map[activeStation];
+    const targets = stations[activeStation]?.getHitTargets();
     return targets && targets.length ? raycaster.intersectObjects(targets, false) : [];
   }
 
   function findQuarryHitZone(uv) {
     if (!uv || Math.cos(spin.quarry.angle) <= 0.35) return null;
-    const zones = quarrySt.getHitZones();
+    const zones = stations.quarry.getHitZones();
     for (let i = 0; i < zones.length; i++) {
       const hz = zones[i];
       if (uv.x >= hz.uMin && uv.x <= hz.uMax && uv.y >= hz.vMin && uv.y <= hz.vMax) {
@@ -278,7 +332,10 @@ export function mountUnifiedWorld({
     return null;
   }
 
+  let cursorMode;
   function setCanvasCursor(mode) {
+    if (cursorMode === mode) return;
+    cursorMode = mode;
     canvas.classList.toggle('can-grab', mode === 'grab');
     canvas.classList.toggle('can-click', mode === 'click');
     canvas.classList.toggle('can-inspect', mode === 'inspect');
@@ -300,11 +357,12 @@ export function mountUnifiedWorld({
 
   function onPointerDown(e) {
     if (e.target !== canvas && e.target !== fogCanvas) return;
+    if (activeStation === 'card') prepareBack();
     if (activeStation === 'desk') {
       const hits = pickActiveStation(e.clientX, e.clientY);
       if (hits.length && hits[0].uv) {
         const u = hits[0].uv.x, v = 1 - hits[0].uv.y;
-        if (deskSt.isEmperorUV(u, v) && deskSt.triggerBlackEmperor(performance.now() * 0.001)) {
+        if (stations.desk.isEmperorUV(u, v) && stations.desk.triggerBlackEmperor(performance.now() * 0.001)) {
           soundscape.playMirrorChime(true);
         }
       }
@@ -331,6 +389,7 @@ export function mountUnifiedWorld({
   }
 
   function onPointerMove(e) {
+    if (activeModalIdx >= 0) return;
     const vx = pointer.prevPx >= 0 ? e.clientX - pointer.prevPx : 0;
     const vy = pointer.prevPy >= 0 ? e.clientY - pointer.prevPy : 0;
     pointer.prevPx = e.clientX;
@@ -372,6 +431,7 @@ export function mountUnifiedWorld({
           const turnSpan = Math.max(iw * 0.34, 180);
           const dAngle = (dx / turnSpan) * Math.PI;
           spin.card.angle += dAngle;
+          if (!backReady) spin.card.angle = clamp(spin.card.angle, -1.05, 1.05);
           spin.card.target = spin.card.angle;
           const instVel = clamp(dAngle / dtDrag, -18, 18);
           drag.angularVel = lerp(drag.angularVel, instVel, 0.38);
@@ -410,17 +470,20 @@ export function mountUnifiedWorld({
 
     if (activeStation === 'card') {
       const hits = pickActiveStation(e.clientX, e.clientY);
+      // Engraving the reverse competes with the reveal. Start on approach,
+      // with pointer-down as the fallback for touch and stationary clicks.
+      if (hits.length && revealed && !backReady && !backLoading) prepareBack();
       setCanvasCursor(hits.length ? 'grab' : '');
     } else if (activeStation === 'desk') {
       const hits = pickActiveStation(e.clientX, e.clientY);
       let emp = false;
       if (hits.length && hits[0].uv) {
-        emp = deskSt.isEmperorUV(hits[0].uv.x, 1 - hits[0].uv.y);
+        emp = stations.desk.isEmperorUV(hits[0].uv.x, 1 - hits[0].uv.y);
       }
-      deskSt.setEmperorHover(emp);
+      stations.desk.setEmperorHover(emp);
       setCanvasCursor(emp ? 'click' : '');
     } else if (activeStation === 'archive') {
-      const hits = pickActiveStation(e.clientX, e.clientY);
+      const hits = e.target === canvas ? pickActiveStation(e.clientX, e.clientY) : [];
       if (!hits.length) {
         rayHoveredArtifactIdx = -1;
         setCanvasCursor('');
@@ -432,7 +495,7 @@ export function mountUnifiedWorld({
         setCanvasCursor(nextIdx >= 0 ? 'click' : 'grab');
       }
     } else if (activeStation === 'quarry') {
-      const hits = pickActiveStation(e.clientX, e.clientY);
+      const hits = e.target === canvas ? pickActiveStation(e.clientX, e.clientY) : [];
       if (!hits.length) {
         setCanvasCursor('');
         if (hoveredToolId || hoveredTyrant) {
@@ -473,6 +536,14 @@ export function mountUnifiedWorld({
     }
   }
 
+  function flipCard() {
+    if (drag.active || activeStation !== 'card') return;
+    soundscape.playParchment();
+    spin.card.target = Math.round(spin.card.target / Math.PI) * Math.PI + Math.PI;
+    spin.card.vel = reduceMotion ? 0 : spin.card.vel + 2.2;
+    if (reduceMotion && backReady) spin.card.angle = spin.card.target;
+  }
+
   function onPointerUp(e) {
     if (!drag.pending && !drag.active) return;
     const wasClick = drag.moved < 8;
@@ -495,9 +566,7 @@ export function mountUnifiedWorld({
 
     if (wasClick) {
       if (st === 'card') {
-        soundscape.playParchment();
-        spin.card.target = Math.round(spin.card.target / Math.PI) * Math.PI + Math.PI;
-        spin.card.vel += 2.2;
+        flipCard();
       } else if (st === 'archive' && downIdx >= 0) {
         soundscape.playParchment();
         if (callbacks.onOpenProject) callbacks.onOpenProject(downIdx);
@@ -509,8 +578,8 @@ export function mountUnifiedWorld({
           soundscape.playThunder(true);
           stormPulse = 1.0;
           quarryTremble = 1.0;
-          if (typeof quarrySt.triggerStrikeDust === 'function') quarrySt.triggerStrikeDust();
-          arch.triggerCourtyardBolt(true);
+          stations.quarry.triggerStrikeDust?.();
+          stations.arch.triggerCourtyardBolt(true);
         }
       }
     } else if (wasDragging && (st === 'card' || st === 'archive' || st === 'parlor')) {
@@ -531,8 +600,9 @@ export function mountUnifiedWorld({
   window.addEventListener('pointercancel', onPointerUp);
 
   async function askMirror(rawQuestion) {
+    const parlorSt = stations.parlor;
     const cleaned = rawQuestion.trim();
-    if (!cleaned) return;
+    if (!cleaned || !parlorSt) return;
     const layer0 = evaluateClientLayer0(cleaned, pointer.nx < 0.5 ? 'left' : 'right');
     if (layer0) { applyMirrorResponse(layer0); return; }
 
@@ -566,6 +636,7 @@ export function mountUnifiedWorld({
   }
 
   function applyMirrorResponse(res) {
+    const parlorSt = stations.parlor;
     spin.parlor.target = Math.round(spin.parlor.angle / (Math.PI * 2)) * Math.PI * 2;
     clearTimeout(parlorNauseaClearTimer);
     parlorNauseaTime = 0;
@@ -643,13 +714,16 @@ export function mountUnifiedWorld({
 
   let rafId = 0, disposed = false, prevNow = performance.now();
   let lastBroadcastStation = '', lastBroadcastProg = -1, lastMirrorTick = 0, lastFogTick = 0;
-  let lastOverlayX = -9999, lastOverlayY = -9999, lastOverlayOp = -1, lastOverlayDesktop = null;
+  let lastOverlayX = -9999, lastOverlayY = -9999, lastOverlayOp = -1;
+  let studyPrimed = false, firstDraw = true;
   let frameCount = 0, frameSumMs = 0, avgFrameMs = 16.6;
 
   function animate(now) {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    if (document.hidden) { prevNow = now; return; }
+    // The opaque paper and blurred backdrop cover the archive. Keep the last
+    // WebGL frame while the reader scrolls through a dossier or runs its demo.
+    if (document.hidden || activeModalIdx >= 0) { prevNow = now; return; }
 
     const rawDtMs = now - prevNow;
     prevNow = now;
@@ -664,16 +738,52 @@ export function mountUnifiedWorld({
 
     const t = now * 0.001;
     const ease = reduceMotion ? 1 : 1 - Math.exp(-dt * 6.5);
-    smoothU += (targetU - smoothU) * ease;
-    pointer.sx += (pointer.nx - pointer.sx) * 0.08;
-    pointer.sy += (pointer.ny - pointer.sy) * 0.08;
+    if (flight) {
+      const progress = clamp((now - flight.start) / flight.duration, 0, 1);
+      smoothU = lerp(flight.from, targetU, progress * progress * (3 - 2 * progress));
+      if (progress >= 1) flight = null;
+    } else {
+      smoothU += (targetU - smoothU) * ease;
+    }
+    // Keep the original 60 Hz tilt response even when frames arrive less often.
+    const pointerEase = 1 - Math.pow(0.92, dt * 60);
+    pointer.sx += (pointer.nx - pointer.sx) * pointerEase;
+    pointer.sy += (pointer.ny - pointer.sy) * pointerEase;
 
+    if (!stations.desk) {
+      prepareRoom();
+      return;
+    }
+    if (!frontReady) return;
+    if (!studyPrimed) {
+      // Linking alone leaves the first draw and buffer uploads on the
+      // camera flight. Prime both views behind the still-opaque mist.
+      const viewport = renderer.getViewport(new THREE.Vector4());
+      renderer.setViewport(0, 0, 2, 2);
+      stations.desk.update(t, dt, 0);
+      for (const position of [.134, STATIONS[1].dwellCenter]) {
+        const view = sampleWorldAt(position);
+        camera.position.copy(view.position);
+        camera.lookAt(view.lookAt);
+        stations.arch.update(t, 0, camera.position);
+        renderer.render(scene, camera);
+      }
+      renderer.setViewport(viewport);
+      studyPrimed = true;
+      return;
+    }
+    const destination = Math.max(smoothU, targetU);
+    while (builders.length && destination > builders[0].neededAt) prepareRoom();
+    const { arch, desk: deskSt, quarry: quarrySt, archive: archiveSt, parlor: parlorSt } = stations;
     const sample = sampleWorldAt(smoothU);
+    if (activeStation === 'archive' && sample.activeStation !== 'archive') {
+      rayHoveredArtifactIdx = hudHoveredArtifactIdx = -1;
+    }
     activeStation = sample.activeStation;
 
     // Text is painted into the scene. Keep it at display density while reading,
     // with a pixel budget for large external displays. Travel uses the lighter buffer.
-    const reading = sample.isDwelling && activeStation !== 'card';
+    const reading = !flight && sample.isDwelling && activeStation !== 'card';
     const density = Math.min(window.devicePixelRatio || 1, reading ? 2 : 1.25);
     const ratio = Math.min(density, Math.max(1, Math.sqrt(5_500_000 / (innerWidth * innerHeight))));
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
@@ -689,7 +799,8 @@ export function mountUnifiedWorld({
     camera.lookAt(sample.lookAt);
 
     // Smooth cinematic FOV rush during Steadicam flights (gives tactile speed & world presence!)
-    const targetFov = baseFov + (reduceMotion ? 0 : sample.fovDelta);
+    const framing = lerp(baseFov, parlorFov, smoothstep(.865, .92, smoothU));
+    const targetFov = framing + (reduceMotion ? 0 : sample.fovDelta);
     if (Math.abs(targetFov - lastAppliedFov) > 0.04) {
       lastAppliedFov = targetFov;
       camera.fov = targetFov;
@@ -736,7 +847,7 @@ export function mountUnifiedWorld({
     // Black Emperor Easter Egg chills Study desk lighting into eerie sapphire-blue + organic lantern draft flicker!
     if (activeStation === 'desk') {
       if (deskSt.getCorruption() > 0.01) {
-        rovingKey.color.lerp(new THREE.Color(0x5292ff), deskSt.getCorruption() * 0.85);
+        rovingKey.color.lerp(sapphire, deskSt.getCorruption() * 0.85);
       }
       keyFlickerMult = lerp(0.84, 1.12, clamp((deskSt.getLanternFlicker() - 0.20) / 1.10, 0, 1));
     }
@@ -745,9 +856,21 @@ export function mountUnifiedWorld({
     rovingRim.color.copy(sample.rimColor);
     rovingRim.intensity = sample.rimInt * handoffLightMult;
 
-    const boltFlash = arch.getBoltFlash();
+    // Keep the warm key in the study as the camera approaches the window.
+    // The cool rim picks up the outside bevels as each leaf swings past.
+    const windowLight = smoothstep(.356, .39, smoothU) * (1 - smoothstep(.426, .464, smoothU));
+    if (windowLight > 0) {
+      rovingKey.position.lerp(windowLamp, windowLight);
+      rovingKey.color.lerp(lamplight, windowLight);
+      rovingKey.intensity = lerp(rovingKey.intensity, 17, windowLight);
+      rovingRim.position.lerp(windowMoon, windowLight);
+      rovingRim.color.lerp(moonlight, windowLight);
+      rovingRim.intensity = lerp(rovingRim.intensity, 9, windowLight);
+    }
+
+    const boltFlash = arch?.getBoltFlash() ?? 0;
     worldSky.update(smoothU, t, camera.position, Math.max(stormPulse, boltFlash));
-    arch.update(t, dt, camera.position, sample.windowSwing, sample.vaultOpen, sample.bookcaseOpen, sample.fogRush);
+    arch?.update(t, dt, camera.position, sample.windowSwing, sample.vaultOpen, sample.bookcaseOpen, sample.fogRush);
 
     // All 4 inspectable stations (Card, Quarry, Archive, Parlor) use damped flick-momentum springs!
 
@@ -757,6 +880,11 @@ export function mountUnifiedWorld({
       const force = (spin.card.target - spin.card.angle) * 68;
       spin.card.vel += (force - spin.card.vel * 13.5) * dt;
       spin.card.angle += spin.card.vel * dt;
+      // Hold a queued turn near the edge until the reverse can actually draw.
+      if (!backReady && Math.abs(spin.card.angle) > 1.05) {
+        spin.card.angle = Math.sign(spin.card.angle) * 1.05;
+        spin.card.vel = 0;
+      }
       spin.card.pitchOffset *= Math.exp(-dt * 9.5);
     }
     const targetLift = isDraggingCard ? 0.38 : 0.0;
@@ -765,6 +893,7 @@ export function mountUnifiedWorld({
     const dCard = camera.position.distanceTo(WORLD_ANCHORS.card);
     cardSt.root.visible = dCard < 34 && smoothU < 0.124;
     if (cardSt.root.visible) {
+      cardSt.tick(t, cardDarkFade);
       // Classic-inspired 3D descent: as you scroll down (u: 0.056 -> 0.124), THE FOOL tilts back & sinks smoothly downward into dark obsidian shadow!
       const zoomCalm = 1 - clamp((smoothU - 0.056) / 0.032, 0, 1);
       const sinkEase = cardSinkP * cardSinkP;
@@ -776,12 +905,12 @@ export function mountUnifiedWorld({
 
       const midFlipSin = Math.abs(Math.sin(spin.card.angle));
       cardSt.flipGroup.rotation.y = spin.card.angle;
-      cardSt.flipGroup.position.z = (midFlipSin * 0.58 + spin.card.lift) * zoomCalm;
+      cardSt.flipGroup.position.z = (midFlipSin * 0.32 + spin.card.lift) * zoomCalm;
 
       const grabCalm = 1 - (spin.card.lift / 0.38) * 0.72;
       const hoverScale = (reduceMotion ? 0 : 1) * grabCalm * zoomCalm;
 
-      cardSt.tiltGroup.position.y = Math.sin(t * 0.72) * 0.075 * hoverScale;
+      cardSt.tiltGroup.position.y = Math.sin(t * 0.72) * 0.047 * hoverScale;
       cardSt.tiltGroup.rotation.set(
         ((pointer.sy - 0.5) * 0.52 + Math.cos(t * 0.34) * 0.022) * hoverScale + spin.card.pitchOffset * zoomCalm - cardSinkP * 0.72,
         ((pointer.sx - 0.5) * 0.76 + Math.sin(t * 0.42) * 0.042) * hoverScale,
@@ -805,18 +934,37 @@ export function mountUnifiedWorld({
       if (fogVis > 0.01 && (now - lastFogTick >= 24)) {
         lastFogTick = now;
         fogEngine.render(t, fogTuning, clamp((smoothU - 0.04) / 0.09, 0, 0.65));
+        if (cardSt.root.visible) cardSt.clearFaceFog(fogCanvas.getContext('2d'), camera);
       }
     }
 
+    // The center of the study corresponds to half a page on the scroll
+    // track. A button jump used to cram that entire half into the flight.
+    // Start writing on arrival and let manual scrubbing take over in place.
+    let diaryProgress = sample.diaryProgress;
+    if (diaryPlayback) {
+      if (diaryPlayback.playing && !flight && revealed) {
+        diaryPlayback.progress = Math.min(1, diaryPlayback.progress + dt / 6);
+      }
+      const mid = diaryPlayback.progress;
+      diaryProgress = diaryProgress < .5
+        ? diaryProgress * 2 * mid
+        : lerp(mid, 1, diaryProgress * 2 - 1);
+      const study = STATIONS[1];
+      if (!flight && (smoothU < study.dwellStart || smoothU > study.dwellEnd)) diaryPlayback = null;
+    }
+    if (readAllDiary) diaryProgress = 1;
     const dDesk = camera.position.distanceTo(WORLD_ANCHORS.desk);
     deskSt.root.visible = dDesk < 28 && camera.position.y < 28;
     if (deskSt.root.visible) {
-      deskSt.update(t, dt, readAllDiary ? 1 : sample.diaryProgress, now);
+      deskSt.update(t, dt, diaryProgress);
+    } else if (cardSt.root.visible) {
+      deskSt.preparePaper();
     }
 
     const dQuarry = camera.position.distanceTo(WORLD_ANCHORS.quarry);
-    quarrySt.root.visible = dQuarry < 42 && camera.position.y < 14 && camera.position.y > -20;
-    if (quarrySt.root.visible) {
+    if (quarrySt) quarrySt.root.visible = smoothU > .35 && dQuarry < 42 && camera.position.y < 14 && camera.position.y > -20;
+    if (quarrySt?.root.visible) {
       const isDraggingQuarry = drag.active && drag.station === 'quarry';
       if (!isDraggingQuarry) {
         const force = (spin.quarry.target - spin.quarry.angle) * 34;
@@ -857,8 +1005,8 @@ export function mountUnifiedWorld({
 
     const dArchive = camera.position.distanceTo(WORLD_ANCHORS.archive);
     // Pre-warm Archive once vault doors start opening so the well dive never stalls at y = -6.0!
-    archiveSt.root.visible = (sample.vaultOpen > 0.02 || (dArchive < 34 && camera.position.y < -5.2)) && camera.position.z > -21.5;
-    if (archiveSt.root.visible) {
+    if (archiveSt) archiveSt.root.visible = (sample.vaultOpen > 0.02 || (dArchive < 34 && camera.position.y < -5.2)) && camera.position.z > -21.5;
+    if (archiveSt?.root.visible) {
       const isDraggingArchive = drag.active && drag.station === 'archive';
       if (!isDraggingArchive) {
         const force = (spin.archive.target - spin.archive.angle) * 62;
@@ -880,12 +1028,16 @@ export function mountUnifiedWorld({
       const effectiveHover = !isDraggingArchive
         ? (hudHoveredArtifactIdx >= 0 ? hudHoveredArtifactIdx : (rayHoveredArtifactIdx >= 0 ? rayHoveredArtifactIdx : activeModalIdx))
         : -1;
+      if (lastProjectHover !== effectiveHover) {
+        lastProjectHover = effectiveHover;
+        callbacks.onProjectHover?.(effectiveHover);
+      }
       archiveSt.update(dt, effectiveHover, spin.archive.angle);
     }
 
     const dParlor = camera.position.distanceTo(WORLD_ANCHORS.parlor);
-    parlorSt.root.visible = dParlor < 36 && camera.position.y < -14 && (sample.bookcaseOpen > 0.02 || camera.position.z < -16);
-    if (parlorSt.root.visible) {
+    if (parlorSt) parlorSt.root.visible = dParlor < 36 && camera.position.y < -14 && (sample.bookcaseOpen > 0.02 || camera.position.z < -16);
+    if (parlorSt?.root.visible) {
       const isDraggingParlor = drag.active && drag.station === 'parlor';
       if (!isDraggingParlor) {
         parlorSpinAccum = Math.max(0, parlorSpinAccum - dt * 1.9);
@@ -1008,16 +1160,13 @@ export function mountUnifiedWorld({
         const mx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
         const my = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
         const op = sample.stationWeights.parlor;
-        const isDesktopParlor = window.innerWidth > 900;
-        if (Math.abs(mx - lastOverlayX) > 0.25 || Math.abs(my - lastOverlayY) > 0.25 || isDesktopParlor !== lastOverlayDesktop) {
+        if (Math.abs(mx - lastOverlayX) > 0.25 || Math.abs(my - lastOverlayY) > 0.25) {
           lastOverlayX = mx;
           lastOverlayY = my;
-          lastOverlayDesktop = isDesktopParlor;
           mirrorOverlay.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) translate(-50%, -50%)`;
           if (mirrorForm) {
-            mirrorForm.style.transform = isDesktopParlor
-              ? `translate3d(${mx.toFixed(1)}px, ${Math.min(my + 358, window.innerHeight - 16).toFixed(1)}px, 0) translate(-50%, -100%)`
-              : '';
+            const bottom = Math.min(my + mirrorFormDrop, window.innerHeight - 16);
+            mirrorForm.style.transform = `translate3d(${mx.toFixed(1)}px, ${bottom.toFixed(1)}px, 0) translate(-50%, -100%)`;
           }
         }
         if (Math.abs(op - lastOverlayOp) > 0.004) {
@@ -1031,7 +1180,21 @@ export function mountUnifiedWorld({
     }
 
     renderer.render(scene, camera);
-    if (pendingMaps.length) {
+    // Let the first WebGL frame reach the compositor behind the mist.
+    if (firstDraw) {
+      firstDraw = false;
+    } else if (!revealed) {
+      revealed = true;
+      callbacks.onReady?.();
+    }
+    // Leave the remaining chapters alone during the reveal and the diary.
+    const warmingPaused = smoothU <= .35 || drag.active;
+    if (!warmingPaused && pendingRooms.length) {
+      const room = pendingRooms.shift();
+      // Start compilation without compileAsync's readiness timer, which
+      // can outlive the renderer on hot reload or a switch to mobile.
+      try { renderer.compile(room, camera, scene); } catch { /* retry on first draw */ }
+    } else if (!warmingPaused && pendingMaps.length) {
       // Uploads can be asynchronous. Bound the pixel count as well as CPU
       // time so a fast driver can't enqueue dozens of large maps at once.
       const start = performance.now();
@@ -1050,7 +1213,7 @@ export function mountUnifiedWorld({
       lastBroadcastStation = sample.activeStation;
       lastBroadcastProg = roundedProg;
       if (callbacks.onState) {
-        callbacks.onState({ activeStation: sample.activeStation, weights: sample.stationWeights, u: smoothU, diaryProgress: readAllDiary ? 1 : sample.diaryProgress });
+        callbacks.onState({ activeStation: sample.activeStation, weights: sample.stationWeights, u: smoothU, diaryProgress });
       }
     }
   }
@@ -1061,16 +1224,52 @@ export function mountUnifiedWorld({
     jumpToStation(id, instant = false) {
       const st = STATIONS.find((s) => s.id === id);
       if (!st) return;
-      scrollPort.scrollTo({ top: st.dwellCenter * range, behavior: instant || reduceMotion ? 'instant' : 'smooth' });
-      if (instant || reduceMotion) smoothU = targetU = st.dwellCenter;
+      // One clock for chapter travel. Native smooth scroll plus camera damping
+      // previously left the camera chasing a moving scroll target.
+      range = scrollRange();
+      targetU = st.dwellCenter;
+      if (id === 'desk' && !reduceMotion && !readAllDiary) {
+        const progress = smoothU < st.dwellStart ? 0 : smoothU > st.dwellEnd ? 1
+          : diaryPlayback?.progress ?? (smoothU - st.dwellStart) / (st.dwellEnd - st.dwellStart);
+        diaryPlayback = { progress, playing: true };
+      } else if (diaryPlayback) {
+        diaryPlayback.playing = false;
+      }
+      const distance = Math.abs(smoothU - targetU);
+      flight = instant || reduceMotion || distance < .001 ? null : {
+        start: performance.now(), from: smoothU, duration: 430 + 660 * distance,
+      };
+      if (!flight) smoothU = targetU;
+      scrollPort.scrollTo({ top: targetU * range, behavior: 'instant' });
     },
-    setReadAllDiary(flag) { readAllDiary = flag; deskSt.forceRedraw(); },
-    selectTool(id) { selectedToolId = selectedToolId === id ? null : id; hoveredToolId = null; hoveredTyrant = false; if (callbacks.onToolHover) callbacks.onToolHover(selectedToolId, false); },
+    setReadAllDiary(flag) {
+      diaryPlayback = null;
+      readAllDiary = flag;
+      stations.desk?.forceRedraw();
+    },
+    selectTool(id) {
+      selectedToolId = id;
+      hoveredToolId = null;
+      hoveredTyrant = false;
+      callbacks.onToolHover?.(id, false);
+    },
     hoverProject(idx) { hudHoveredArtifactIdx = idx; },
-    setActiveProject(idx) { activeModalIdx = idx; },
+    setActiveProject(idx) {
+      // Browsers can scroll the sticky stage when focusing the dialog or its controls.
+      // Preserve the chapter even if that happens, including across viewport changes.
+      if (activeModalIdx >= 0 && idx < 0) {
+        range = scrollRange();
+        scrollPort.scrollTo({ top: targetU * range, behavior: 'instant' });
+      }
+      activeModalIdx = idx;
+      rayHoveredArtifactIdx = -1;
+      hudHoveredArtifactIdx = -1;
+      setCanvasCursor('');
+    },
     askMirror,
     dispose() {
       disposed = true;
+      roomLoads.abort();
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       scrollPort.removeEventListener('scroll', updateScrollTarget);

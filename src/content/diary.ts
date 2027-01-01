@@ -8,15 +8,15 @@ export interface MarginNote {
 }
 
 export const DIARY_PARAGRAPHS: string[] = [
-  'I’m Kartikey, a Computer Science student at ABES Engineering College. I graduate in 2028 and build backend and AI systems.',
-  'At Technoledge India, I built a resume parser that uses page layout to read multi-column documents in the right order.',
-  'I like figuring out why software fails quietly, from a missed search result to a slow request. I’m looking for a backend or AI systems internship.',
+  'I’m Kartikey. I study computer science, and I like working on the parts of software you rarely see.',
+  'I build APIs, work with databases and explore how AI systems find and use information. During my internship at Technoledge India, I built a resume parser with Django and NLP.',
+  'I also compete on CodeChef. Building this portfolio gave me an excuse to try something new and learn how to tell a story in 3D.',
 ];
 
 export const DIARY_MARGIN_NOTES: MarginNote[] = [
   {
     tag: 'MARGIN NOTE I',
-    text: 'Tail latency never lies — measure p99, never trust averages.',
+    text: 'How long did the slowest 1% of requests take?',
     start: 0.22,
     end: 0.34,
     strokePath: 'M 4 9 Q 48 5, 96 8 T 174 6',
@@ -31,7 +31,7 @@ export const DIARY_MARGIN_NOTES: MarginNote[] = [
   },
   {
     tag: 'REMINDER',
-    text: 'Keep memory budgets honest. Ship systems that endure.',
+    text: 'Can I trace an answer back to its source?',
     start: 0.76,
     end: 0.88,
     strokePath: 'M 4 8 C 46 6, 112 10, 168 6',

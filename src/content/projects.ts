@@ -36,6 +36,7 @@ export interface ProjectArtifact {
   media: ArtifactMedia;
   problem: string;
   architecture: string;
+  pipeline: [string, string, string];
   outcome: string;
   stack: string[];
   links: ArtifactLink[];
@@ -52,31 +53,32 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     title: 'PhaseSight',
     subtitle: 'OPTICAL VIBRATION ANALYZER',
     thesis:
-      "I'd rather reject a recording than produce a confident but meaningless vibration measurement.",
+      'A clean signal can still be wrong if the camera moves.',
     brokeFirst:
-      "The first problem wasn't extracting vibration from video. It was knowing when the extracted motion was actually vibration and not camera drift, parallax, or a vibrating reference anchor. A signal could look completely clean while being physically wrong.",
+      'When the camera shifted, the entire frame appeared to vibrate. Even the reference points I used to cancel that movement could be vibrating themselves.',
     refused:
-      "I didn't want to turn every pixel displacement into a physical claim or hand untrusted measurements to an ML layer. If the underlying camera motion or anchor stability fails gating, the recording gets rejected instead of plotted.",
+      'I added checks for camera movement and unstable reference points before plotting a spectrum. If those checks fail, PhaseSight rejects the recording and explains why.',
     unfinished:
-      'Next up is broader independent hardware validation, especially for out-of-plane motion and uncertainty calibration. The pipeline is getting good at flagging untrusted takes, and I want tighter uncertainty bounds before making wider metrology claims.',
+      'I want to test more hardware, especially when a surface moves toward the camera. That motion is harder to measure from a single view.',
     cardSummary:
-      'Contactless vibration diagnostics built to reject camera drift, parallax, and bad anchors before trusting a single peak.',
-    highlight: '168 FPS at 1080p on CPU',
+      'Measures machine vibration from video and flags unreliable recordings.',
+    highlight: '168 FPS at 1080p on an M1 CPU',
     impactMetric:
-      '168 FPS @ 1080p (8 sensors, CPU) · 0.001 px synthetic RMSE · 0.9865 to 0.9948 MAC vs. PCB accels',
+      '168 FPS at 1080p on M1 CPU (8 sensors) · 0.001 px RMSE on synthetic footage',
     glyphType: 'star',
     media: {
       coverImage: '/assets/exhibit-phasesight.webp',
       image: '/assets/exhibit-phasesight-live.webp',
       embedUrl: 'https://phasesight.vercel.app/',
-      caption: 'Fig. 01: Real 1k FPS structural plate modal screening (0.0341 mm deflection at 93.75 Hz, Welch PSD).',
+      caption: 'PhaseSight measured 0.0341 mm of deflection at 93.75 Hz in this plate recording.',
     },
     problem:
-      "Wired DAQ/IEPE sensors ($500 to $2,000+/channel) force machine shutdowns while commercial optical rigs cost $25k to $200k+. The harder flaw in most camera vibration demos isn't resolution. It's silently reporting fake frequencies when the camera shifts, parallax creeps in, or the reference anchor vibrates too.",
+      'Installing a wired sensor can mean stopping a machine. A video recording is easier to collect, but it mixes motion of the machine with motion of the camera.',
     architecture:
-      'CPU-first Python engine (48 modules) built around skepticism before plotting: Scharr structure-tensor gating, cubic B-spline ICGN_2D tracking, planar homographies, 3-tier Huber Target/Anchor ego-motion rejection, Welch CSD/ODS, and JCGM uncertainty propagation, streamed over FastAPI and WebSockets to a Next.js 16 workstation.',
+      'PhaseSight tracks small patches of the image at subpixel precision. It estimates camera motion from stable reference points, checks for parallax, then uses Welch spectral analysis to identify vibration frequencies. A FastAPI service streams the results to the workstation over WebSockets.',
+    pipeline: ['Track points in video', 'Check camera motion', 'Measure vibration'],
     outcome:
-      '168 FPS @ 1080p H.264 (8 sensors, up to 229 FPS for 4 sensors) on M1 CPU inside a 225.9 MiB Docker container; 0.00083 to 0.00101 px RMSE on synthetic stress tests; 0.9865 to 0.9948 MAC vs. 200 Hz PCB accelerometers on real 25 FPS DSLR footage (PoliTo CAMELOT); 309/309 pytest checks passing.',
+      'With eight tracking points, the M1 CPU processed 168 frames per second of 1080p H.264 video. Synthetic tests with known motion gave 0.00083–0.00101 px RMSE. On real PoliTo CAMELOT footage, the measured mode shapes agreed with accelerometer data at 0.9865–0.9948 on the Modal Assurance Criterion, where 1 means a perfect match.',
     stack: ['Python', 'FastAPI', 'Next.js 16', 'TypeScript', 'NumPy / SciPy', 'OpenCV'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/PhaseSight' },
@@ -93,31 +95,33 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     title: 'ManakSetu',
     subtitle: 'BIS COMPLIANCE INTELLIGENCE',
     thesis:
-      "I didn't want the LLM deciding compliance just because it can write a convincing explanation.",
+      'I want to see the clause behind every recommendation.',
     brokeFirst:
-      'Treating a 100+ page tender as one giant semantic query failed immediately: smaller technical requirements got buried under boilerplate. I had to split documents into individual requirements before matching them against the standards catalogue.',
+      'When I used an entire tender as a single search query, repeated boilerplate drowned out the short technical requirements. Some documents ran to more than 100 pages.',
     refused:
-      'The LLM never declares a requirement compliant on prose alone. Recommendations stay tied to indexed BIS standards and exact clauses, and missing or uncertain evidence is surfaced explicitly instead of smoothed over.',
+      'I split the tender into requirements and kept the evidence for each match. The language model can summarize the clauses, but a recommendation needs a source and any missing evidence stays visible.',
     unfinished:
-      'I want a much larger labeled eval set built from real tender requirements and matching standards, especially around superseded standards, QCO applicability, and requirements that look semantically close but carry different compliance rules.',
+      'The next evaluation needs independently labelled real tenders, including cases where a newer standard has replaced an older one.',
     cardSummary:
-      'Splits tenders into individual requirements and grounds every BIS standard recommendation in clause-level evidence and deterministic ranking.',
-    highlight: '1,017 indexed BIS standards',
+      'Matches tender requirements to Indian standards and shows the supporting clauses.',
+    highlight: '83.5% accuracy on synthetic pairs',
     impactMetric:
-      '4.1s live tender audit · 1,017 BIS standards · Automated gap, QCO & clause provenance',
+      // Held-out negative share = 1 - (1 - accuracy) / (1 - recall + recall * (1 / precision - 1)), using unrounded binary test metrics.
+      '83.5% accuracy vs. 66.7% majority baseline · 74.0% F1 on synthetic pairs',
     glyphType: 'diamond',
     media: {
       coverImage: '/assets/cover-manaksetu.webp',
       image: '/assets/exhibit-manaksetu-live.webp',
       embedUrl: 'https://project-manak-setu.vercel.app/',
-      caption: 'Fig. 02: Live ManakSetu tender audit mapping NIT #MCD-2024-LT-09 to 7 BIS standards and 3 flagged gaps.',
+      caption: 'The audit links tender requirements to seven standards and flags three gaps.',
     },
     problem:
-      'Government tenders bury mandatory Bureau of Indian Standards (BIS) clauses and QCO requirements across 100+ pages. Querying the whole document at once buries narrow technical clauses, and naive RAG happily cites outdated or irrelevant standards in confident prose.',
+      'A procurement team needs to check which Bureau of Indian Standards (BIS) rules apply to each item. Two standards can use similar language and still cover different products.',
     architecture:
-      'FastAPI, PostgreSQL, Qdrant Cloud, Gemini embeddings, and Scikit-Learn: decomposes tenders into discrete requirements, retrieves from 1,017 indexed BIS standard vectors, applies deterministic multi-signal reranking, scores applicability with a 14-feature Random Forest classifier (grouped validation), and restricts Gemini to structured extraction and grounded synthesis.',
+      'Gemini extracts individual requirements. Qdrant searches 1,017 indexed BIS standards, then a reranker orders the candidates. A Random Forest uses 14 features to estimate whether each standard applies. The report links recommendations to specific clauses.',
+    pipeline: ['Extract requirements', 'Rank BIS standards', 'Check clause evidence'],
     outcome:
-      '4.1s live tender audit across 1,017 indexed BIS standards in Qdrant Cloud; grouped validation across requirement/standard pairs for applicability classification; automated compliance-gap and standard-currentness checks with explicit clause provenance.',
+      'The Random Forest scored 83.5% accuracy and 74.0% F1 on held-out synthetic requirement–standard pairs. Always predicting “not applicable” scored 66.7% accuracy. The dataset contained 2,000 pairs across 642 requirements, with each requirement kept in one split.',
     stack: ['Python', 'FastAPI', 'PostgreSQL', 'Qdrant', 'Gemini API', 'Scikit-Learn'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/ManakSetu' },
@@ -134,31 +138,32 @@ export const PROJECT_ARTIFACTS: ProjectArtifact[] = [
     title: 'CyberMesh',
     subtitle: 'ZERO-TRUST SERVICE MESH',
     thesis:
-      'A valid JWT proves identity, not that a service should be allowed to reach everything else.',
+      'Knowing which service sent a request is only half the decision.',
     brokeFirst:
-      'The early boundary to get right was separating authentication from authorization. Passing signature validation alone left lateral movement wide open between services that had no reason to talk to each other.',
+      'A token could carry a valid signature and still be used to reach an unrelated service. The proxy needed a separate decision for each destination.',
     refused:
-      "I didn't want another proxy that checks a JWT signature and labels itself zero-trust. Identity, DPoP proof-of-possession, replay protection, contextual policies, and live revocation all sit directly in the request path, and policies learn from observed traffic instead of relying purely on hand-maintained allowlists.",
+      'I bound requests to a signing key and checked for replay. Each call also has to pass a policy check, and access can be revoked while the services keep running.',
     unfinished:
-      'Next step is much harsher stress-testing of the learning-to-enforcement handoff: poisoned traffic patterns, replay bursts, clock skew, and concurrent revocation under heavy load before making stronger production-readiness claims.',
+      'I want to measure how quickly new policies and revocations take effect under sustained load, especially when service clocks disagree.',
     cardSummary:
-      'FastAPI zero-trust proxy keeping identity, DPoP proof-of-possession, replay checks, learned policies, and revocation directly in the request path.',
+      'Checks who is calling each service and whether the request is allowed.',
     highlight: '+3.68 ms P99 proxy overhead',
     impactMetric:
-      '+3.68 ms P99 proxy overhead · Blocks replay, forged tokens, SQLi, recon & lateral movement',
+      '+3.68 ms P99 vs. direct calls · Blocked replay, invalid tokens and lateral movement in simulation',
     glyphType: 'triad',
     media: {
       coverImage: '/assets/cover-cybermesh.webp',
       image: '/assets/exhibit-cybermesh-live.webp',
       embedUrl: 'https://cyber-mesh.vercel.app/',
-      caption: 'Fig. 03: Live Zero-Trust dashboard visualizing DPoP identities, topology, and real-time blocked threats.',
+      caption: 'The dashboard shows service connections, identities and blocked requests.',
     },
     problem:
-      'Internal microservice networks often rely on perimeter trust and plain bearer JWTs, meaning one compromised container can replay stolen tokens, talk laterally to unrelated services, and probe endpoints without immediate revocation.',
+      'Internal services often rely on a shared network boundary. If one service loses a credential, unrelated services may accept that credential too.',
     architecture:
-      'Async FastAPI zero-trust service-mesh proxy separating authentication from authorization on every hop: RS256 identity checks, DPoP Proof-of-Possession signatures, JTI replay protection, traffic-learned contextual policies, and in-flight per-service revocation, paired with SSE telemetry, Dockerized services, and the published cybermesh-sdk on PyPI.',
+      'An asynchronous FastAPI proxy checks signed identity tokens, proof of possession (DPoP) and replay identifiers. It evaluates access policies learned from service traffic and streams decisions to the dashboard. A Python SDK handles request signing.',
+    pipeline: ['Verify identity', 'Check proof and policy', 'Forward or reject'],
     outcome:
-      'Adds +3.68 ms P99 overhead versus direct service calls (4.90 ms total P99 on the DPoP verification path across 200 requests); blocks token replay, forged tokens, SQL injection, reconnaissance, and lateral movement across 7 simulated attack scenarios.',
+      'Across 200 requests per path, CyberMesh added 3.68 ms at P99 compared with direct calls. In simulations, it blocked token replay, invalid tokens, lateral movement and rate-limit abuse. It flagged SQL injection and endpoint scans.',
     stack: ['Python', 'FastAPI', 'Docker', 'JWT (RS256)', 'DPoP', 'SSE'],
     links: [
       { label: 'Inspect Repository ↗', href: 'https://github.com/Kartikey-97/CyberMesh' },

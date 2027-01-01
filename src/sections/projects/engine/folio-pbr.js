@@ -643,25 +643,13 @@ function compilePaperDossierMaps(paperSource, artifact, previewImgEl, renderer) 
     ac.stroke();
   });
 
-  // Concise metric hook tucked completely behind the curved center thumb notch at rest, gliding up on hover
-  const metricText = artifact.impactMetric || artifact.problem;
+  // The center file shows its findings through the cutout. The side files
+  // reveal theirs as they lift above the leather pocket.
   ac.font = `600 28px ${getResolvedFont('--font-cormorant-garamond', '"Cormorant Garamond", Georgia, serif')}`;
   ac.fillStyle = '#1D140B';
   ac.textAlign = 'center';
-  const words = metricText.split(' ');
-  let line = '', ly = 964;
-  for (let i = 0; i < words.length; i++) {
-    const test = line + words[i] + ' ';
-    if (ac.measureText(test).width > W - 156 && line) {
-      ac.fillText(line.trim(), W / 2, ly);
-      line = words[i] + ' ';
-      ly += 38;
-      if (ly > 1012) break;
-    } else {
-      line = test;
-    }
-  }
-  if (line && ly <= 1012) ac.fillText(line.trim(), W / 2, ly);
+  const findings = artifact.impactMetric.split(' · ');
+  findings.forEach((line, i) => ac.fillText(line, W / 2, py + ph + 82 + i * 38, pw));
 
   // Clean archival ledger lines filling the lower sheet inside the leather pocket
   ac.strokeStyle = 'rgba(66, 48, 28, 0.24)';

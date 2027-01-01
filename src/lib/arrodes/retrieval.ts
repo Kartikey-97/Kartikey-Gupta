@@ -234,7 +234,10 @@ export function fuseDenseAndSparse(
 
   denseHits.forEach((hit, rank) => {
     const score = 1 / (K + rank + 1);
-    fused.set(hit.id, { item: hit, rrf: score });
+    // Use the current portfolio copy even when the vector index predates a copy edit.
+    const current = KNOWLEDGE_CHUNKS.find(chunk => chunk.id === hit.id);
+    const item = current ? { ...hit, content: current.content } : hit;
+    fused.set(hit.id, { item, rrf: score });
   });
 
   sparseHits.forEach(({ chunk, score: sparseScore }, rank) => {

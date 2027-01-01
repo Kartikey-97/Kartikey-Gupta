@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useModalFocus } from '@/components/useModalFocus';
 import { DIARY_PARAGRAPHS } from '@/content/diary';
-import { CONTACT_LINKS, PROFILE, RECORD_ITEMS } from '@/content/profile';
+import { CONTACT_LINKS, PROFILE } from '@/content/profile';
 import { QUICK_ASK_PILLS } from '@/content/mirror-knowledge';
 import { PROJECT_ARTIFACTS } from '@/content/projects';
 import { STACK_PILLARS } from '@/content/stack';
@@ -62,6 +62,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
   }, []);
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [tyrantHovered, setTyrantHovered] = useState(false);
+  const [litProject, setLitProject] = useState(-1);
   const [modalIdx, setModalIdx] = useState<number>(-1);
   const [exhibits, setExhibits] = useState<ExhibitRuntime[]>(() =>
     PROJECT_ARTIFACTS.map((a) => ({
@@ -78,7 +79,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
   );
   const [mirrorTone, setMirrorTone] = useState<'normal' | 'lore' | 'adam' | 'golden' | 'divining'>('normal');
   const [mirrorPending, setMirrorPending] = useState(false);
-  const [mobileBannerDismissed, setMobileBannerDismissed] = useState(false);
+
   const [mirrorShift, setMirrorShift] = useState<'none' | 'adam' | 'amon'>('none');
   const [adamHush, setAdamHush] = useState(false);
   const [parlorHeading, setParlorHeading] = useState('Get in touch');
@@ -97,7 +98,12 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
       ),
     []
   );
-  const activeTool = allTools.find((t) => t.id === activeToolId) || null;
+  const toolIndex = Math.max(0, allTools.findIndex(t => t.id === activeToolId));
+  const activeTool = allTools[toolIndex];
+  const stepTool = (delta: number) => {
+    const next = (toolIndex + delta + allTools.length) % allTools.length;
+    ctrlRef.current?.selectTool(allTools[next].id);
+  };
   const activeProject = modalIdx >= 0 ? PROJECT_ARTIFACTS[modalIdx] : null;
   const snapOpacity = (w: number) => (w >= 0.98 ? 1 : w <= 0.01 ? 0 : Number(w.toFixed(3)));
 
@@ -122,6 +128,8 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
       mirrorSubmit: mirrorSubmitRef.current,
       callbacks: {
         onReady,
+        onUnavailable,
+        onProjectHover: setLitProject,
         onState: (s: {
           activeStation: StationId;
           weights: Record<StationId, number>;
@@ -217,7 +225,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
     };
   }, [onReady, onUnavailable]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     ctrlRef.current?.setActiveProject(modalIdx);
     if (modalIdx < 0) {
       setExhibits((prev) =>
@@ -229,6 +237,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
     document.body.classList.toggle('dossier-open', modalIdx >= 0);
     const onKey = (e: KeyboardEvent) => {
       if (modalIdx >= 0) {
+        if (['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
         if (e.key === 'Escape') setModalIdx(-1);
         if (e.key === 'ArrowLeft')
           setModalIdx((i) => (i - 1 + PROJECT_ARTIFACTS.length) % PROJECT_ARTIFACTS.length);
@@ -237,7 +246,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
       }
       // Keyboard chapter shortcuts 1..5 when not typing in an input/textarea
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) return;
       // Before anything receives focus the browser sends paging keys to the document.
       const port = scrollRef.current;
       if (port && e.target === document.body && !e.defaultPrevented && !port.classList.contains('zoomed')) {
@@ -294,6 +303,9 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
   };
 
   const dialogRef = useModalFocus(modalIdx >= 0);
+  useEffect(() => {
+    if (modalIdx >= 0) dialogRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+  }, [modalIdx, dialogRef]);
 
   const handleCopyEmail = async () => {
     soundscape.playBrassClick();
@@ -325,25 +337,12 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
       <canvas ref={fogRef} className="world-fog-canvas" aria-hidden="true" />
       <canvas ref={boltRef} className="world-bolt-canvas" aria-hidden="true" />
 
-      {/* Mobile-only graceful guidance banner (hidden on desktop >= 769px via CSS) */}
-      {!mobileBannerDismissed ? (
-        <div className="world-mobile-banner" role="region" aria-label="Mobile experience notice">
-          <span>3D World is crafted for desktop.</span>
-          <div className="world-mobile-actions">
-            <Link href="/classic" className="world-mobile-classic">
-              Open Classic ↗
-            </Link>
-            <button
-              type="button"
-              className="world-mobile-close"
-              aria-label="Dismiss notice"
-              onClick={() => setMobileBannerDismissed(true)}
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <Link className="world-overview" href="/overview" prefetch={false}>
+        <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+          <path d="M2 4h4.5A3.5 3.5 0 0 1 10 7.5 3.5 3.5 0 0 1 13.5 4H18v11h-4.5a5 5 0 0 0-3.5 1.5A5 5 0 0 0 6.5 15H2ZM10 7.5v9" />
+        </svg>
+        Quick view
+      </Link>
 
       {/* Persistent Top Navigation — always visible from second 0 so recruiters can jump straight to Projects or Resume */}
       <nav className="portfolio-nav world-nav visible" aria-label="3D World navigation">
@@ -352,6 +351,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
             key={st.id}
             type="button"
             className={`portfolio-nav-btn${activeStation === st.id ? ' active' : ''}`}
+            aria-current={activeStation === st.id ? 'location' : undefined}
             onClick={() => handleJump(st.id)}
           >
             {st.label}
@@ -400,6 +400,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
             type="button"
             className={`world-compass-dot${activeStation === st.id ? ' active' : ''}`}
             title={`${st.roman} · ${st.label}`}
+            aria-current={activeStation === st.id ? 'location' : undefined}
             onClick={() => handleJump(st.id)}
           />
         ))}
@@ -411,6 +412,14 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
         style={{ opacity: snapOpacity(weights.card), visibility: weights.card <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.card < 0.1}
       >
+        <button type="button" className="hud-availability" onClick={() => handleJump('parlor')}
+          style={{ pointerEvents: weights.card > 0.35 ? 'auto' : 'none' }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" stroke="currentColor" opacity=".55" />
+            <path fill="currentColor" d="M12 0 14 10 22 12 14 14 12 24 10 14 2 12 10 10Z"/>
+          </svg>
+          {PROFILE.availability}
+        </button>
         <div className="hud-card-copy">
           <h1>
             {PROFILE.firstName}
@@ -426,14 +435,14 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
             className="hud-enter-btn"
             onClick={() => handleJump('desk')}
           >
-            Enter the Archive ↓
+            About me ↓
           </button>
           <button
             type="button"
-            className="hud-enter-btn secondary"
+            className="hud-enter-btn primary"
             onClick={() => handleJump('archive')}
           >
-            View Projects
+            View Projects <span aria-hidden="true">→</span>
           </button>
         </div>
       </section>
@@ -444,20 +453,25 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
         style={{ opacity: snapOpacity(weights.desk), visibility: weights.desk <= 0.01 ? 'hidden' : 'visible' }}
         aria-hidden={weights.desk < 0.1}
       >
-        <div className="world-mirror-sr-only">
-          <h2>About</h2>
-          {DIARY_PARAGRAPHS.map(text => <p key={text}>{text}</p>)}
-        </div>
-        <div className="hud-desk-header">
+        <div className="hud-top-title hud-desk-header">
           <div>
-            <div className="hud-kicker">Chapter I · The Study</div>
-            <p className="hud-sub">{PROFILE.headline}</p>
+            <div className="hud-kicker">Chapter I</div>
+            <h2>About Me</h2>
           </div>
           <div className="hud-desk-actions" style={{ pointerEvents: weights.desk > 0.35 ? 'auto' : 'none' }}>
-            <button type="button" className={`hud-pill-btn${readAllDiary ? ' active' : ''}`} onClick={toggleReadAll}>
+            <button type="button" className={`hud-pill-btn${readAllDiary ? ' active' : ''}`}
+              aria-pressed={readAllDiary} onClick={toggleReadAll}>
               {readAllDiary ? 'Follow Scroll' : 'Read All'}
             </button>
           </div>
+        </div>
+        <div className="world-mirror-sr-only">
+          {DIARY_PARAGRAPHS.map(text => <p key={text}>{text}</p>)}
+        </div>
+        <div className="desk-records" aria-label="Experience and achievements">
+          <span>Software engineering intern · Technoledge India</span>
+          <span>1st place · Smart ABES Hackathon ’26</span>
+          <span>CodeChef · 1615</span>
         </div>
       </section>
 
@@ -473,47 +487,37 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
         </div>
 
         <div className="hud-quarry-bottom" style={{ pointerEvents: weights.quarry > 0.35 ? 'auto' : 'none' }}>
-          <div className="hud-proof-deck">
-            <span className="hud-proof-code">
-              {tyrantHovered ? 'STORM EMBLEM' : activeTool ? activeTool.code : 'STACK INDEX'}
-            </span>
-            <div className="hud-proof-body">
-              <strong>
-                {tyrantHovered
-                  ? 'Call Lightning'
-                  : activeTool
-                  ? activeTool.name
-                  : 'Select any tool to inspect usage'}
-              </strong>
-              <p>
-                {tyrantHovered
-                  ? 'Click the carved tempest sigil to summon a close bolt across the stone.'
-                  : activeTool
-                  ? activeTool.proof
-                  : 'Every tool below maps directly to shipped work across machine perception, information retrieval, and backend infrastructure.'}
-              </p>
-            </div>
-            {!tyrantHovered && activeTool ? (
-              <span className="hud-proof-pillar">{activeTool.pillarTitle}</span>
-            ) : null}
-          </div>
-
-          <div className="hud-chip-row">
-            {allTools.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`hud-chip${!tyrantHovered && activeToolId === t.id ? ' active' : ''}`}
-                onPointerEnter={() => {
-                  setTyrantHovered(false);
-                  setActiveToolId(t.id);
-                }}
-                onClick={() => ctrlRef.current?.selectTool(t.id)}
-              >
-                {t.name}
-              </button>
-            ))}
-          </div>
+          {tyrantHovered ? (
+            <>
+              <strong className="hud-storm">Call lightning</strong>
+              <p>Click the carved storm emblem to summon a lightning strike.</p>
+            </>
+          ) : (
+            <>
+              <label className="hud-tool-picker">
+                <span>{activeTool.pillarTitle}</span>
+                <select
+                  value={activeTool.id}
+                  aria-label="Explore a tool"
+                  onChange={event => ctrlRef.current?.selectTool(event.target.value)}
+                >
+                  {STACK_PILLARS.map(pillar => (
+                    <optgroup key={pillar.roman} label={pillar.title}>
+                      {pillar.tools.map(tool => (
+                        <option key={tool.id} value={tool.id}>{tool.name}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <p aria-live="polite">{activeTool.proof}</p>
+              <div className="hud-tool-step">
+                <button type="button" aria-label="Previous tool" onClick={() => stepTool(-1)}>←</button>
+                <span>{toolIndex + 1} / {allTools.length}</span>
+                <button type="button" aria-label="Next tool" onClick={() => stepTool(1)}>→</button>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -536,21 +540,20 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
               <article
                 key={item.id}
                 className="hud-proj-card"
+                data-highlighted={litProject === idx || undefined}
+                onFocus={() => ctrlRef.current?.hoverProject(idx)}
+                onBlur={() => ctrlRef.current?.hoverProject(-1)}
                 onPointerEnter={() => ctrlRef.current?.hoverProject(idx)}
                 onPointerLeave={() => ctrlRef.current?.hoverProject(-1)}
               >
-                <div className="hud-proj-head">
-                  <span className="hud-proj-code">{item.code}</span>
-                  <span className="hud-proj-grade">{item.gradeFull}</span>
-                </div>
-                <strong>{item.title}</strong>
-                <span className="hud-proj-sub">{item.subtitle}</span>
+                <h3><span aria-hidden="true">0{idx + 1}</span>{item.title}</h3>
                 <p className="hud-proj-summary">{item.cardSummary}</p>
-                <p className="hud-proj-metric">{item.impactMetric}</p>
+                <p className="hud-proj-metric">{item.highlight}</p>
                 <div className="hud-proj-footer">
                   <div className="hud-proj-direct">
                     {repoLink ? (
                       <a
+                        aria-label={`${item.title} on GitHub`}
                         href={repoLink.href}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -562,6 +565,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
                     ) : null}
                     {liveLink ? (
                       <a
+                        aria-label={`${item.title} live demo`}
                         href={liveLink.href}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -575,6 +579,7 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
                   <button
                     type="button"
                     className="hud-proj-cta"
+                    aria-label={`Open ${item.title} dossier`}
                     onClick={() => {
                       soundscape.playParchment();
                       setModalIdx(idx);
@@ -606,47 +611,24 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
             {PROFILE.availability}
           </div>
 
-          <div className="hud-field-record" aria-label="Experience and credentials">
-            {RECORD_ITEMS.map((rec) => (
-              <div key={rec.id} className="hud-rec-cell">
-                <span className="hud-rec-tag">{rec.tag}</span>
-                <strong className="hud-rec-title">{rec.title}</strong>
-                <span className="hud-rec-meta">{rec.meta}</span>
-              </div>
-            ))}
-          </div>
-
           <div className="hud-contact-list">
-            {CONTACT_LINKS.map((link) =>
-              link.copyable ? (
-                <div key={link.id} className="hud-c-row">
-                  <div>
-                    <span className="hud-c-label">{link.label}</span>
-                    <span className="hud-c-val">{link.value}</span>
-                  </div>
-                  <button type="button" className="hud-c-act" onClick={handleCopyEmail}>
-                    {copied ? 'Copied ✓' : link.actionLabel}
-                  </button>
-                </div>
-              ) : (
-                <a
-                  key={link.id}
-                  className="hud-c-row"
-                  href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => soundscape.playBrassClick()}
-                >
-                  <div>
-                    <span className="hud-c-label">{link.label}</span>
-                    <span className="hud-c-val">{link.value}</span>
-                  </div>
-                  <span className="hud-c-act">{link.actionLabel}</span>
+            <div className="hud-c-email">
+              <a href={`mailto:${PROFILE.email}`}>{PROFILE.email}</a>
+              <button type="button" className="hud-c-act" onClick={handleCopyEmail} aria-live="polite">
+                {copied ? 'Copied ✓' : 'Copy email'}
+              </button>
+            </div>
+            <div className="hud-c-links">
+              {CONTACT_LINKS.filter(link => link.href).map(link => (
+                <a key={link.id} href={link.href} target="_blank" rel="noopener noreferrer"
+                  onClick={() => soundscape.playBrassClick()}>
+                  {link.label} <span aria-hidden="true">↗</span>
                 </a>
-              )
-            )}
+              ))}
+            </div>
           </div>
 
+          <h3 className="hud-kicker">Ask the mirror</h3>
           <div className="hud-quick-ask">
             {QUICK_ASK_PILLS.map((p, i) => {
               const warnings = ['Do not ask.', 'Stop.', 'He hears.', 'Leave it.'];
@@ -669,13 +651,13 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
           {/* Screen-reader live mirror reply (visible text renders directly inside the 3D silver glass WebGL mesh!) */}
           <div ref={mirrorTextPlaneRef} className="world-mirror-sr-only" aria-live="polite">
             <div ref={mirrorMaskedWrapRef}>
-              <p className={`world-mirror-reply tone-${mirrorTone}`}>{mirrorText}</p>
+              <p aria-live="polite" className={`world-mirror-reply tone-${mirrorTone}`}>{mirrorText}</p>
             </div>
           </div>
           <canvas ref={mirrorFxRef} className="world-mirror-fx" aria-hidden="true" />
         </div>
 
-        {/* Mirror input bar: tracks the 3D mirror on desktop (>900px), docks cleanly above contact panel on narrow screens */}
+        {/* The form tracks the projected lower edge of the frame. */}
         <form
           ref={mirrorFormRef}
           className="world-mirror-form"
@@ -799,11 +781,15 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
                     <div className="dossier-subtitle">{activeProject.subtitle}</div>
                   </div>
                   <div className="rubber-stamp">
-                    {activeProject.gradeFull}
+                    Live project
                     <small>RECORDED {activeProject.year}</small>
                   </div>
                 </div>
 
+                <div className="dossier-intro">
+                  <p>{activeProject.cardSummary}</p>
+                  <Link href={`/work/${activeProject.id}`}>Read case study →</Link>
+                </div>
                 {activeProject.impactMetric ? (
                   <div className="dossier-metric-strip">{activeProject.impactMetric}</div>
                 ) : null}
@@ -814,8 +800,8 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
                   <div className="exhibit-header">
                     <span className="exhibit-label">
                       {activeExhibit?.mode === 'embed' && activeExhibit.embedUrl
-                        ? 'EXHIBIT A · INTERACTIVE WEBSITE EMBED'
-                        : 'EXHIBIT A · MOUNTED VISUAL CAPTURE'}
+                        ? 'EXHIBIT A · LIVE PREVIEW'
+                        : 'EXHIBIT A · SCREENSHOT'}
                     </span>
                     {activeExhibit?.imageUrl && activeExhibit?.embedUrl ? (
                       <div className="exhibit-controls">
@@ -888,19 +874,19 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
 
                 <div className="dossier-grid">
                   <div className="dossier-block">
-                    <h3>Premise &amp; Objective</h3>
+                    <h3>The problem</h3>
                     <p>{activeProject.problem}</p>
                   </div>
                   <div className="dossier-block">
-                    <h3>Architecture &amp; Mechanics</h3>
+                    <h3>How it works</h3>
                     <p>{activeProject.architecture}</p>
                   </div>
                   <div className="dossier-block">
-                    <h3>Observed Behavior</h3>
+                    <h3>Results</h3>
                     <p>{activeProject.outcome}</p>
                   </div>
                   <div className="dossier-block">
-                    <h3>Instrumentation</h3>
+                    <h3>Tech stack</h3>
                     <div className="stack-tags">
                       {activeProject.stack.map((s) => (
                         <span key={s}>{s}</span>
@@ -923,7 +909,9 @@ export function WorldExperience({ onReady, onUnavailable }: { onReady: () => voi
                       </a>
                     ))}
                   </div>
-                  <div className="paper-signoff">— Archived by K. Gupta</div>
+                  <button type="button" className="dossier-link" onClick={() => setModalIdx(-1)}>
+                    ← Back to projects
+                  </button>
                 </div>
               </div>
             </article>
